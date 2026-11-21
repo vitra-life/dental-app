@@ -9,7 +9,7 @@ import { bookedSlots, clinicWorkingHours, freeSlotsOn, workingSlots } from '@/li
 import { useAppointments, useDeleteAppointment, useSetAppointmentStatus } from '@/data/appointments';
 import { usePatients } from '@/data/patients';
 import { useServices } from '@/data/services';
-import { useCan } from '@/data/session';
+import { useCan, usePermissions } from '@/data/session';
 import { CAN } from '@/lib/permissions';
 import { errorMessage } from '@/lib/api/errors';
 import { showToast } from '@/lib/toast';
@@ -47,6 +47,7 @@ function summarizeDays(appointments: Appointment[], hours: WorkingHours | null):
 
 export function Appointments({ onOpenPatient }: AppointmentsProps) {
   /** Appointments in the shared window, by date then start time, with patient and service attached. */
+  const {canFor} = usePermissions();
   const { data: appointments = [], isPending: loading } = useAppointments();
   const { data: allPatients = [] } = usePatients();
   const { data: allServices = [] } = useServices();
@@ -74,7 +75,7 @@ export function Appointments({ onOpenPatient }: AppointmentsProps) {
   async function updateStatus(id: string, status: Exclude<Appointment['status'], 'pending'>) {
     try {
       const updated = await setStatus.mutateAsync({ id, status });
-      syncPlanWithAppointment(updated, status);
+      if (canFor("treatment_plan.update", updated.doctor_membership_id)) syncPlanWithAppointment(updated, status);
       loadLocal();
       showToast('وضعیت نوبت بروزرسانی شد');
     } catch (error) {

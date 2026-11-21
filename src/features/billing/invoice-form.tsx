@@ -1,3 +1,4 @@
+import { useDoctorField } from '@/data/use-doctor-field';
 import { useMemo, useState } from 'react';
 import { Link2, X } from 'lucide-react';
 import { ChoiceChips } from '@/components/ui/choice-chips';
@@ -21,6 +22,7 @@ export function InvoiceForm({ patients, services, onClose, onSaved }: {
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const doctor = useDoctorField('invoice.create');
   const [patientId, setPatientId] = useState('');
   const [planId, setPlanId] = useState('');
   /** Quantity and price are `null` while their field is empty; they then count as 1 and 0. */
@@ -37,7 +39,7 @@ export function InvoiceForm({ patients, services, onClose, onSaved }: {
   function loadFromPlan() {
     const plan = plans.find((p) => p.id === planId);
     if (!plan) return;
-    const lines = billableItems(plan).map((item) => ({
+    const lines = billableItems(plan).filter(i => (i.doctor_membership_id ?? null) === doctor.id).map((item) => ({
       service_id: item.service_id ?? '',
       description: `${planItemLabel(item)}${item.tooth_number ? ` (دندان ${item.tooth_number})` : ''}`,
       quantity: 1,
@@ -80,7 +82,7 @@ export function InvoiceForm({ patients, services, onClose, onSaved }: {
     setSaving(true);
 
     const invoiceNumber = newInvoiceNumber();
-    const invoice = db.insert('invoices', {
+    const invoice = db.insert('invoices', { doctor_membership_id: doctor.id,
       patient_id: patientId,
       treatment_plan_id: planId || null,
       invoice_number: invoiceNumber,
@@ -127,6 +129,7 @@ export function InvoiceForm({ patients, services, onClose, onSaved }: {
   return (
     <Modal open onClose={onClose} title="صدور فاکتور جدید" size="lg">
       <div className="space-y-4">
+          {doctor.field}
         <div>
           <label className="label-field">بیمار *</label>
           <select className="input-field" value={patientId} onChange={(e) => { setPatientId(e.target.value); setPlanId(''); }}>
@@ -220,7 +223,7 @@ export function InvoiceForm({ patients, services, onClose, onSaved }: {
         </div>
 
         <div className="flex items-center gap-2">
-          <button onClick={handleSave} disabled={saving} className="btn-primary flex-1">
+          <button onClick={handleSave} disabled={saving || !doctor.valid} className="btn-primary flex-1">
             {saving ? 'در حال ثبت...' : 'صدور فاکتور'}
           </button>
           <button onClick={onClose} className="btn-secondary">انصراف</button>

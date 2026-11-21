@@ -18,7 +18,8 @@ export function CampaignDetail({ campaign, onClose, onUpdated }: {
   onClose: () => void;
   onUpdated: () => void;
 }) {
-  const { can } = usePermissions();
+  const {canFor} = usePermissions();
+  const can = (code:string) => canFor(code,campaign.doctor_membership_id);
   const [messageRows, setMessageRows] = useState<SmsMessage[]>([]);
   const { data: patients = [] } = usePatients();
   const messages = db.joinOne(messageRows, 'patient', patients, 'patient_id');
@@ -106,10 +107,10 @@ export function CampaignDetail({ campaign, onClose, onUpdated }: {
             لغو کمپین
           </button>
         )}
-        <button onClick={deleteCampaign} className="flex items-center justify-center gap-2 w-full p-2.5 rounded-xl text-error-500 hover:bg-error-50 transition-colors text-sm">
+        {can(CAN.deleteSmsCampaign) && <button onClick={deleteCampaign} className="flex items-center justify-center gap-2 w-full p-2.5 rounded-xl text-error-500 hover:bg-error-50 transition-colors text-sm">
           <Trash2 size={16} />
           حذف کمپین
-        </button>
+        </button>}
       </div>
     </Modal>
   );

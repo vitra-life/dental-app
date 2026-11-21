@@ -82,7 +82,7 @@ function assistantNotes(stats: DashboardStats): AssistantNote[] {
 }
 
 export function Dashboard({ onNavigate, onOpenPatient }: DashboardProps) {
-  const { data, error, refetch } = useClinicData();
+  const { data, error, refetch } = useClinicData('dashboard.view');
   const stats = data ? loadDashboardStats(data) : null;
   if (!stats && error) return <LoadError error={error} onRetry={refetch} />;
 

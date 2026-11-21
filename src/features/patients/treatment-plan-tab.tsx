@@ -1,3 +1,4 @@
+import { useDoctors } from '@/data/doctors';
 import { useState, useEffect, useCallback } from 'react';
 import { ClipboardList, Plus, Trash2 } from 'lucide-react';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -18,8 +19,12 @@ import type { TreatmentPlan, TreatmentPlanItem, TreatmentPlanTemplate } from '@/
 import { usePermissions } from '@/data/session';
 import { CAN } from '@/lib/permissions';
 
-export function TreatmentPlanTab({ patientId }: { patientId: string }) {
-  const { can } = usePermissions();
+export function TreatmentPlanTab({ patientId, doctorIds }: { patientId: string; doctorIds: string[] }) {
+  const {shares,canFor} = usePermissions();
+  const can = (code:string) => shares([CAN.viewClients,code],doctorIds);
+  const mayEdit = (item:TreatmentPlanItem) => item.doctor_membership_id ? canFor(CAN.updateTreatmentPlan,item.doctor_membership_id) : can(CAN.updateTreatmentPlan);
+  const doctors = useDoctors().data ?? [];
+  const eligible = doctors.filter(d => canFor(CAN.updateTreatmentPlan, d.membership_id));
   const [planRows, setPlanRows] = useState<TreatmentPlan[]>([]);
   const { data: allServices = [] } = useServices();
   const services = allServices.filter((s) => s.active);
@@ -29,7 +34,7 @@ export function TreatmentPlanTab({ patientId }: { patientId: string }) {
   const [templates, setTemplates] = useState<TreatmentPlanTemplate[]>([]);
   const [planForm, setPlanForm] = useState({ title: '', target_end_date: '', notes: '', template_id: '' });
   const [showItemForm, setShowItemForm] = useState<string | null>(null);
-  const emptyItem = { service_id: '', tooth_number: null as number | null, description: '', estimated_cost: null as number | null, due_date: '', notes: '' };
+  const emptyItem = { doctor: "", service_id: '', tooth_number: null as number | null, description: '', estimated_cost: null as number | null, due_date: '', notes: '' };
   const [itemForm, setItemForm] = useState(emptyItem);
 
   const load = useCallback(() => {
@@ -63,6 +68,8 @@ export function TreatmentPlanTab({ patientId }: { patientId: string }) {
     const cost = itemForm.estimated_cost ?? svc?.default_price ?? 0;
     db.insert('treatment_plan_items', {
       plan_id: planId,
+      doctor_membership_id: itemForm.doctor || null,
+      doctor_name: doctors.find(d => d.membership_id === itemForm.doctor)?.full_name ?? null,
       patient_id: patientId,
       service_id: itemForm.service_id || null,
       tooth_number: itemForm.tooth_number,
@@ -183,7 +190,7 @@ export function TreatmentPlanTab({ patientId }: { patientId: string }) {
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
                   <StatusBadge status={statusStyle(treatmentPlanStatus, plan.status, 'cancelled')} />
-                  {can(CAN.deleteTreatmentPlan) && (<button onClick={() => deletePlan(plan.id)} title="حذف طرح" className="p-1.5 rounded-lg text-surface-400 hover:bg-error-50 hover:text-error-500">
+                  {can(CAN.deleteTreatmentPlan) && plan.items.every(item => canFor(CAN.deleteTreatmentPlan, item.doctor_membership_id)) && (<button onClick={() => deletePlan(plan.id)} title="حذف طرح" className="p-1.5 rounded-lg text-surface-400 hover:bg-error-50 hover:text-error-500">
                     <Trash2 size={14} />
                   </button>)}
                 </div>
@@ -204,18 +211,25 @@ export function TreatmentPlanTab({ patientId }: { patientId: string }) {
                     <span className={`w-2 h-2 rounded-full shrink-0 ${item.status === 'completed' ? 'bg-accent-400' : item.status === 'in_progress' ? 'bg-secondary-400' : 'bg-surface-300'}`} />
                     <span className="text-surface-700 flex-1 min-w-32">
                       {item.service?.name || item.description || 'آیتم'}
+                       · {item.doctor_name || doctors.find(d => d.membership_id === item.doctor_membership_id)?.full_name || item.doctor_membership_id || "تعیین نشده"}
                       {item.tooth_number && ` (دندان ${formatNumber(item.tooth_number)})`}
                       {item.due_date && <span className="text-surface-400"> · موعد {formatDate(item.due_date)}</span>}
                     </span>
                     <span className="text-surface-500">{formatCurrency(item.estimated_cost)}</span>
-                    {item.status === 'planned' && (
+                    {mayEdit(item) && item.status === 'planned' && (
                       <button onClick={() => updateItemStatus(item.id, 'in_progress')} className="btn-chip px-2 py-0.5 bg-secondary-50 text-secondary-700 border-secondary-200 hover:bg-secondary-100">شروع</button>
                     )}
-                    {item.status === 'in_progress' && (
+                    {mayEdit(item) && item.status === 'in_progress' && (
                       <button onClick={() => updateItemStatus(item.id, 'completed')} className="btn-chip px-2 py-0.5 bg-accent-50 text-accent-700 border-accent-200 hover:bg-accent-100">تکمیل</button>
                     )}
+                    {!item.appointment_id && mayEdit(item) && (
+                      <select aria-label="تغییر پزشک مرحله" value={item.doctor_membership_id ?? ''} onChange={e=>{
+                        const doctor = eligible.find(d=>d.membership_id===e.target.value);
+                        if (doctor) { db.update('treatment_plan_items',item.id,{doctor_membership_id:doctor.membership_id,doctor_name:doctor.full_name}); load(); }
+                      }}><option value="">تعیین نشده</option>{eligible.map(d=><option key={d.membership_id} value={d.membership_id}>{d.full_name}</option>)}</select>
+                    )}
                     <StatusBadge status={statusStyle(planItemStatus, item.status, 'planned')} className="px-1.5 py-0.5 rounded-sm" />
-                    {can(CAN.updateTreatmentPlan) && (<button onClick={() => deleteItem(item.id)} title="حذف" className="p-1 rounded-lg text-surface-300 hover:bg-error-50 hover:text-error-500">
+                    {mayEdit(item) && (<button onClick={() => deleteItem(item.id)} title="حذف" className="p-1 rounded-lg text-surface-300 hover:bg-error-50 hover:text-error-500">
                       <Trash2 size={12} />
                     </button>)}
                   </div>
@@ -253,7 +267,7 @@ export function TreatmentPlanTab({ patientId }: { patientId: string }) {
                     <input className="input-field" value={itemForm.description} onChange={(e) => setItemForm({ ...itemForm, description: e.target.value })} />
                   </div>
                   <div className="flex items-center gap-2">
-                    {can(CAN.updateTreatmentPlan) && (<button onClick={() => addItem(plan.id)} className="btn-primary">افزودن خدمت</button>)}
+                    {can(CAN.updateTreatmentPlan) && (<><select aria-label="پزشک مرحله" value={itemForm.doctor} onChange={e => setItemForm({...itemForm, doctor:e.target.value})}><option value="">تعیین نشده</option>{eligible.map(d => <option key={d.membership_id} value={d.membership_id}>{d.full_name}</option>)}</select><button disabled={!itemForm.doctor && !canFor(CAN.updateTreatmentPlan, null)} onClick={() => addItem(plan.id)} className="btn-primary">افزودن خدمت</button></>)}
                     <button onClick={() => setShowItemForm(null)} className="btn-secondary">انصراف</button>
                   </div>
                 </div>

@@ -5,9 +5,9 @@ import { toService, toServiceBody, type ServiceInput } from '@/lib/api/mappers';
 import { keys } from './keys';
 
 /** The whole service catalogue, ordered by name; filter on `active` for booking lists. */
-export function useServices() {
+export function useServices(enabled = true) {
   return useQuery({
-    queryKey: keys.services,
+    enabled, queryKey: keys.services,
     queryFn: async () => unwrap(await api.GET('/api/v1/services')).map(toService),
   });
 }

@@ -1,3 +1,5 @@
+import { usePermissions } from '@/data/session';
+import { useDoctors } from '@/data/doctors';
 import { useState } from 'react';
 import { JalaliDateInput } from '@/components/ui/jalali-date-input';
 import { Modal } from '@/components/ui/modal';
@@ -49,6 +51,10 @@ export function PatientForm({ patient, onClose, onSaved }: {
     insurance_number: patient?.insurance_number || '',
     notes: patient?.notes || '',
   });
+  const { canFor } = usePermissions();
+  const doctors = (useDoctors().data ?? []).filter(d => canFor('client.create', d.membership_id));
+  const [selectedDoctor, setSelectedDoctor] = useState('');
+  const registrationDoctor = selectedDoctor || (doctors.length === 1 ? doctors[0].membership_id : '');
   const createPatient = useCreatePatient();
   const updatePatient = useUpdatePatient();
   const saving = createPatient.isPending || updatePatient.isPending;
@@ -67,7 +73,7 @@ export function PatientForm({ patient, onClose, onSaved }: {
         await updatePatient.mutateAsync({ id: patient.id, input: values });
         showToast('بیمار بروزرسانی شد');
       } else {
-        await createPatient.mutateAsync(values);
+        await createPatient.mutateAsync({ ...values, registration_doctor_id: registrationDoctor || undefined });
         showToast('بیمار جدید ثبت شد');
       }
       onSaved();
@@ -79,6 +85,9 @@ export function PatientForm({ patient, onClose, onSaved }: {
   return (
     <Modal open onClose={onClose} title={patient ? 'ویرایش بیمار' : 'بیمار جدید'} size="lg">
       <div className="space-y-5">
+        {!patient && doctors.length > 0 && <label>پزشک ثبت‌کننده<select className="input-field" value={registrationDoctor} onChange={e => setSelectedDoctor(e.target.value)}>
+          <option value="">انتخاب پزشک</option>{doctors.map(d => <option key={d.membership_id} value={d.membership_id}>{d.full_name}</option>)}
+        </select></label>}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className="label-field">نام *</label>

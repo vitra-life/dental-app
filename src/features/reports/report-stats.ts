@@ -26,16 +26,17 @@ export interface ReportStats {
 
 /** The data that comes from the API; invoices, staff and plans are read from the browser store. */
 export interface ReportInput {
+  canValue?: (doctor:string | null) => boolean;
   patients: Patient[];
   /** The appointments the reports cover (the shared window: about the last 7 months and the next 90 days). */
   appointments: Appointment[];
   services: Service[];
 }
 
-export function loadReportStats({ patients, appointments, services }: ReportInput): ReportStats {
-  const invoices = db.list('invoices');
-  const planRows = db.orderBy(db.list('treatment_plans'), 'created_at', { ascending: false });
-  const plans = db.withMany(db.joinOne(planRows, 'patient', patients, 'patient_id'), 'items', 'treatment_plan_items', 'plan_id');
+export function loadReportStats({ patients, appointments, services, canValue = () => true }: ReportInput): ReportStats {
+  const invoices = db.list('invoices', undefined, 'report.view');
+  const planRows = db.orderBy(db.list('treatment_plans', undefined, 'report.view'), 'created_at', { ascending: false });
+  const plans = db.withMany(db.joinOne(planRows, 'patient', patients, 'patient_id'), 'items', 'treatment_plan_items', 'plan_id', 'report.view').map(plan => ({...plan,total_estimated_cost:plan.items.reduce((sum,i)=>sum+i.estimated_cost,0)}));
   const months = Array.from({ length: 6 }, (_, i) => shiftJalaliMonth(currentJalaliMonth(), i - 5));
   const completed = appointments.filter((a) => a.status === 'completed').length;
 
@@ -44,7 +45,7 @@ export function loadReportStats({ patients, appointments, services }: ReportInpu
     .map((svc) => {
       const visits = appointments.filter((a) => a.status === 'completed' && a.service_id === svc.id);
       // Appointments carry no price; a visit is valued at the service's default price.
-      return { name: svc.name, count: visits.length, revenue: visits.length * svc.default_price };
+      return { name: svc.name, count: visits.length, revenue: visits.filter(a => canValue(a.doctor_membership_id)).length * svc.default_price };
     })
     .filter((s) => s.count > 0)
     .sort((x, y) => y.count - x.count)
@@ -63,12 +64,9 @@ export function loadReportStats({ patients, appointments, services }: ReportInpu
       count: appointments.filter((a) => a.appointment_date === iso).length,
     })),
     serviceStats,
-    staffStats: db.list('staff').map((s) => ({
-      name: s.full_name,
-      appointments: appointments.filter((a) => a.staff_id === s.id).length,
-      color: s.color || '#3b82f6',
-    })),
-    activePlans: plans.filter((p) => p.status === 'active').length,
+    staffStats: [...new Map(appointments.flatMap(a=>a.doctor ? [[a.doctor.membership_id,a.doctor.full_name] as const] : [])).entries()]
+      .map(([id,name])=>({name,appointments:appointments.filter(a=>a.doctor_membership_id===id).length,color:'#3b82f6'})),
+    activePlans: plans.filter((p) => p.status === 'active', 'report.view').length,
     monthlyActivity: months.map((month) => ({
       month: jalaliMonthName(month),
       newPatients: patients.filter((p) => isInJalaliMonth(p.created_at, month)).length,

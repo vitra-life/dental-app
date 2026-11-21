@@ -7,7 +7,7 @@ import { StatusBadge } from '@/components/ui/status-badge';
 import { appointmentStatus, statusStyle } from '@/constants/status';
 import { formatDateShort, getPersianDayName, todayISO } from '@/lib/date';
 import { formatNumber, formatClock, fullName } from '@/lib/format';
-import { useCan } from '@/data/session';
+import { usePermissions } from '@/data/session';
 import { CAN } from '@/lib/permissions';
 import type { Appointment } from '@/lib/types';
 
@@ -45,11 +45,7 @@ function duration(start: string, end: string): number {
 
 /** All appointments as a filterable list, with the status actions on each row. */
 export function AppointmentListView({ appointments, planned, loading, onNew, onStatusChange, onDelete, onOpenPatient }: AppointmentListViewProps) {
-  const canConfirm = useCan(CAN.confirmAppointment);
-  const canComplete = useCan(CAN.completeAppointment);
-  const canMarkNoShow = useCan(CAN.markNoShow);
-  const canCancel = useCan(CAN.cancelAppointment);
-  const canDelete = useCan(CAN.deleteAppointment);
+  const { canFor } = usePermissions();
   const [period, setPeriod] = useState<Period>('upcoming');
   const [status, setStatus] = useState<StatusFilter>('all');
   const today = todayISO();
@@ -99,17 +95,17 @@ export function AppointmentListView({ appointments, planned, loading, onNew, onS
               </div>
               <div className="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto">
                 <StatusBadge status={statusStyle(appointmentStatus, apt.status, 'pending')} />
-                {canConfirm && apt.status === 'pending' && (
+                {canFor(CAN.confirmAppointment, apt.doctor_membership_id) && apt.status === 'pending' && (
                   <button onClick={() => onStatusChange(apt.id, 'confirmed')} className="btn-chip px-2 py-1 bg-accent-50 text-accent-700 border-accent-200 hover:bg-accent-100">تأیید</button>
                 )}
                 {(apt.status === 'pending' || apt.status === 'confirmed') && (
                   <>
-                    {canComplete && <button onClick={() => onStatusChange(apt.id, 'completed')} className="btn-chip px-2 py-1 bg-surface-50 text-surface-600 border-surface-200 hover:bg-surface-100">انجام شد</button>}
-                    {canMarkNoShow && <button onClick={() => onStatusChange(apt.id, 'no_show')} className="btn-chip px-2 py-1 bg-warning-50 text-warning-700 border-warning-200 hover:bg-warning-100">غیبت</button>}
-                    {canCancel && <button onClick={() => onStatusChange(apt.id, 'cancelled')} className="btn-chip px-2 py-1 bg-error-50 text-error-600 border-error-200 hover:bg-error-100">لغو</button>}
+                    {canFor(CAN.completeAppointment, apt.doctor_membership_id) && <button onClick={() => onStatusChange(apt.id, 'completed')} className="btn-chip px-2 py-1 bg-surface-50 text-surface-600 border-surface-200 hover:bg-surface-100">انجام شد</button>}
+                    {canFor(CAN.markNoShow, apt.doctor_membership_id) && <button onClick={() => onStatusChange(apt.id, 'no_show')} className="btn-chip px-2 py-1 bg-warning-50 text-warning-700 border-warning-200 hover:bg-warning-100">غیبت</button>}
+                    {canFor(CAN.cancelAppointment, apt.doctor_membership_id) && <button onClick={() => onStatusChange(apt.id, 'cancelled')} className="btn-chip px-2 py-1 bg-error-50 text-error-600 border-error-200 hover:bg-error-100">لغو</button>}
                   </>
                 )}
-                {canDelete && (
+                {canFor(CAN.deleteAppointment, apt.doctor_membership_id) && (
                   <button onClick={() => onDelete(apt.id)} title="حذف نوبت" className="p-1 rounded-lg text-surface-300 hover:bg-error-50 hover:text-error-500">
                     <Trash2 size={14} />
                   </button>

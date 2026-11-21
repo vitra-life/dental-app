@@ -1,3 +1,4 @@
+import { useDoctorField } from '@/data/use-doctor-field';
 import { useState, useEffect, useCallback } from 'react';
 import { Trash2 } from 'lucide-react';
 import { SectionHeader } from '@/components/ui/section-header';
@@ -26,7 +27,8 @@ const upperTeeth = [[18, 17, 16, 15, 14, 13, 12, 11], [21, 22, 23, 24, 25, 26, 2
 const lowerTeeth = [[48, 47, 46, 45, 44, 43, 42, 41], [31, 32, 33, 34, 35, 36, 37, 38]];
 
 export function DentalChart({ patientId }: DentalChartProps) {
-  const { can } = usePermissions();
+  const doctor = useDoctorField('dental_chart.update');
+  const { canFor } = usePermissions();
   const [records, setRecords] = useState<DentalRecord[]>([]);
   const { data: allServices = [] } = useServices();
   const services = allServices.filter((s) => s.active);
@@ -61,7 +63,7 @@ export function DentalChart({ patientId }: DentalChartProps) {
       db.update('dental_records', existing.id, values);
       showToast('نمودار دندان بروزرسانی شد');
     } else {
-      db.insert('dental_records', { ...values, patient_id: patientId, tooth_number: selectedTooth });
+      db.insert('dental_records', { doctor_membership_id: doctor.id, ...values, patient_id: patientId, tooth_number: selectedTooth });
       showToast('درمان دندان ثبت شد');
     }
     setSelectedTooth(null);
@@ -69,8 +71,8 @@ export function DentalChart({ patientId }: DentalChartProps) {
     load();
   }
 
-  function deleteRecord(toothNum: number) {
-    db.removeWhere('dental_records', (r) => r.patient_id === patientId && r.tooth_number === toothNum);
+  function deleteRecord(id: string) {
+    db.remove('dental_records', id);
     showToast('رکورد حذف شد');
     load();
   }
@@ -167,7 +169,8 @@ export function DentalChart({ patientId }: DentalChartProps) {
             </div>
           </div>
           <div className="flex gap-2 mt-3">
-            {can(CAN.updateDentalChart) && (<button onClick={saveRecord} className="btn-primary flex-1">ذخیره</button>)}
+          {doctor.field}
+            {(selectedRecord ? canFor(CAN.updateDentalChart,selectedRecord.doctor_membership_id) : doctor.valid) && (<button onClick={saveRecord} className="btn-primary flex-1">ذخیره</button>)}
             <button onClick={() => setSelectedTooth(null)} className="btn-secondary flex-1">انصراف</button>
           </div>
           {selectedRecord?.treatment_date && (
@@ -196,7 +199,7 @@ export function DentalChart({ patientId }: DentalChartProps) {
                     {record.notes && <p className="text-xs text-surface-400 truncate">{record.notes}</p>}
                   </div>
                   <StatusBadge status={sc} />
-                  {can(CAN.updateDentalChart) && (<button onClick={() => deleteRecord(record.tooth_number)} title="حذف" className="p-1.5 rounded-lg text-surface-400 hover:bg-error-50 hover:text-error-500">
+                  {canFor(CAN.updateDentalChart, record.doctor_membership_id) && (<button onClick={() => deleteRecord(record.id)} title="حذف" className="p-1.5 rounded-lg text-surface-400 hover:bg-error-50 hover:text-error-500">
                     <Trash2 size={14} />
                   </button>)}
                 </div>

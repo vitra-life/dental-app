@@ -6,7 +6,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { PageHeader } from '@/components/ui/page-header';
 import { SkeletonList } from '@/components/ui/skeleton';
 import { useDeletePatient, usePatients } from '@/data/patients';
-import { useCan } from '@/data/session';
+import { useCan, usePermissions } from '@/data/session';
 import { errorMessage } from '@/lib/api/errors';
 import { formatDate } from '@/lib/date';
 import { formatCurrency, formatNumber, fullName } from '@/lib/format';
@@ -34,8 +34,7 @@ const balanceFilters: { value: BalanceFilter; label: string }[] = [
 export function Patients({ selectedPatientId, onNavigate }: PatientsProps) {
   const { data: patients = [], isPending: loading, error, refetch } = usePatients();
   const canCreate = useCan(CAN.createClient);
-  const canUpdate = useCan(CAN.updateClient);
-  const canDelete = useCan(CAN.deleteClient);
+  const { shares } = usePermissions();
   const deletePatient = useDeletePatient();
   /** What each patient owes, from the invoices in the browser store (a cheap read, done every render). */
   const balances = patientBalances();
@@ -95,8 +94,8 @@ export function Patients({ selectedPatientId, onNavigate }: PatientsProps) {
           activeTab={activeTab}
           onTabChange={setActiveTab}
           onBack={() => { setDetailId(null); setActiveTab('info'); }}
-          onEdit={canUpdate ? () => { setEditingPatient(detailPatient); setShowForm(true); } : undefined}
-          onDelete={canDelete ? () => removePatient(detailPatient) : undefined}
+          onEdit={shares([CAN.viewClients, CAN.updateClient],detailPatient.doctor_membership_ids ?? []) ? () => { setEditingPatient(detailPatient); setShowForm(true); } : undefined}
+          onDelete={shares([CAN.viewClients, CAN.deleteClient],detailPatient.doctor_membership_ids ?? []) ? () => removePatient(detailPatient) : undefined}
           onNavigate={onNavigate}
         />
         {form}

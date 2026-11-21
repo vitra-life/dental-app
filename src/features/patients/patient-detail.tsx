@@ -32,7 +32,7 @@ interface PatientDetailProps {
 
 /** The patient record page: a breadcrumb, a summary card and one tab per part of the record. */
 export function PatientDetail({ patient, activeTab, onTabChange, onBack, onEdit, onDelete, onNavigate }: PatientDetailProps) {
-  const { can } = usePermissions();
+  const { can, shares } = usePermissions();
   // Counted once per visit to the record; the plan tab reloads its own list.
   const [planCount] = useState(() => db.list('treatment_plans', (p) => p.patient_id === patient.id).length);
   const [balance] = useState(() => patientBalance(patient.id));
@@ -45,7 +45,7 @@ export function PatientDetail({ patient, activeTab, onTabChange, onBack, onEdit,
     { key: 'rvg', label: 'تصاویر RVG', permission: CAN.viewXrays },
     { key: 'history', label: 'سابقه', permission: CAN.viewTreatments },
   ];
-  const tabs = allTabs.filter((t) => !t.permission || can(t.permission));
+  const tabs = allTabs.filter((t) => !t.permission || shares([CAN.viewClients, t.permission], patient.doctor_membership_ids ?? []));
   const tab = tabs.some((t) => t.key === activeTab) ? activeTab : 'info';
 
   return (
@@ -104,7 +104,7 @@ export function PatientDetail({ patient, activeTab, onTabChange, onBack, onEdit,
       <Tabs tabs={tabs} active={tab} onChange={onTabChange} />
 
       {tab === 'info' && <PatientInfoTab patient={patient} />}
-      {tab === 'plan' && <TreatmentPlanTab patientId={patient.id} />}
+      {tab === 'plan' && <TreatmentPlanTab patientId={patient.id} doctorIds={patient.doctor_membership_ids ?? []} />}
       {tab === 'dental' && <DentalChart patientId={patient.id} />}
       {tab === 'rvg' && <RvgManager patientId={patient.id} />}
       {tab === 'history' && <PatientHistoryTab patientId={patient.id} />}

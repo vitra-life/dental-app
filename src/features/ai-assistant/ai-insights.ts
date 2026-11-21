@@ -44,20 +44,21 @@ export interface AssistantData {
 
 /** The data that comes from the API; invoices, plans and lab orders are read from the browser store. */
 export interface AssistantInput {
+  canValue?: (doctor:string | null) => boolean;
   patients: Patient[];
   appointments: Appointment[];
   /** For valuing appointments, which carry no price: each counts at its service's default price. */
   services: Service[];
 }
 
-export function loadAssistantData({ patients, appointments, services }: AssistantInput): AssistantData {
-  const invoices = db.list('invoices');
+export function loadAssistantData({ patients, appointments, services, canValue = () => true }: AssistantInput): AssistantData {
+  const invoices = db.list('invoices', undefined, 'assistant.view');
 
   // `last_visit` is the patient's latest completed appointment, computed by the API.
   const notSeenSince = (cutoff: string) => (p: Patient) => (p.last_visit ?? '') < cutoff;
   const sixMonthsAgo = monthsBeforeToday(6);
   const inactive = patients.filter(notSeenSince(sixMonthsAgo));
-  const balances = patientBalances();
+  const balances = patientBalances('assistant.view');
   const balanceOf = (p: Patient) => balances.get(p.id) ?? 0;
   const debtors = patients.filter((p) => balanceOf(p) > 0);
 
@@ -117,7 +118,7 @@ export function loadAssistantData({ patients, appointments, services }: Assistan
   const tomorrow = daysFromToday(1);
   const tomorrowAppts = appointments.filter((a) => a.appointment_date === tomorrow);
   const tomorrowRevenue = tomorrowAppts
-    .filter((a) => a.status === 'completed' || a.status === 'confirmed')
+    .filter((a) => canValue(a.doctor_membership_id) && (a.status === 'completed' || a.status === 'confirmed'))
     .reduce((s, a) => s + (servicePrice.get(a.service_id ?? '') ?? 0), 0);
   insights.push({
     id: 'tomorrow-opportunity',
@@ -156,9 +157,9 @@ export function loadAssistantData({ patients, appointments, services }: Assistan
   const today = todayISO();
   const summary = {
     todayAppointments: appointments.filter((a) => a.appointment_date === today).length,
-    activePlans: db.list('treatment_plans', (p) => p.status === 'active').length,
+    activePlans: db.list('treatment_plans', (p) => p.status === 'active', 'assistant.view').length,
     pendingAmount: invoices.filter((i) => i.status !== 'paid').reduce((s, i) => s + (i.balance || 0), 0),
-    openLabOrders: db.list('lab_orders', (o) => o.status !== 'delivered').length,
+    openLabOrders: db.list('lab_orders', (o) => o.status !== 'delivered', 'assistant.view').length,
   };
 
   const hours = clinicWorkingHours();

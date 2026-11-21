@@ -44,14 +44,14 @@ export interface DashboardInput {
 
 export function loadDashboardStats({ patients, appointments, services }: DashboardInput): DashboardStats {
   const today = todayISO();
-  const invoices = db.list('invoices');
-  const plans = db.withMany(db.list('treatment_plans', (p) => p.status === 'active'), 'items', 'treatment_plan_items', 'plan_id');
+  const invoices = db.list('invoices', undefined, 'dashboard.view');
+  const plans = db.withMany(db.list('treatment_plans', (p) => p.status === 'active', 'dashboard.view'), 'items', 'treatment_plan_items', 'plan_id', 'dashboard.view');
 
   const todayAppts = db.orderBy(appointments.filter((a) => a.appointment_date === today), 'start_time');
 
   const month = currentJalaliMonth();
   const openInvoices = invoices.filter((i) => i.status !== 'paid');
-  const balances = patientBalances();
+  const balances = patientBalances('dashboard.view');
   const debtors = patients.filter((p) => (balances.get(p.id) ?? 0) > 0);
 
   const since = lastDays(30)[0].iso;
@@ -72,7 +72,7 @@ export function loadDashboardStats({ patients, appointments, services }: Dashboa
     confirmedToday: todayAppts.filter((a) => a.status === 'confirmed').length,
     totalPatients: patients.length,
     activePatients: new Set(appointments.map((a) => a.patient_id)).size,
-    monthReceived: db.list('payments', (p) => isInJalaliMonth(p.payment_date, month)).reduce((sum, p) => sum + p.amount, 0),
+    monthReceived: db.list('payments', (p) => isInJalaliMonth(p.payment_date, month), 'dashboard.view').reduce((sum, p) => sum + p.amount, 0),
     monthLabel: formatJalaliMonth(month),
     pendingPayments: openInvoices.reduce((sum, i) => sum + (i.balance || 0), 0),
     openInvoices: openInvoices.length,

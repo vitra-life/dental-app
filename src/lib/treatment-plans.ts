@@ -27,8 +27,8 @@ export function billableItems(plan: TreatmentPlan): TreatmentPlanItem[] {
 }
 
 /** Ties a plan item to the appointment booked for it and marks the item as under way. */
-export function linkAppointment(itemId: string, appointmentId: string) {
-  db.update('treatment_plan_items', itemId, { appointment_id: appointmentId, status: 'in_progress' });
+export function linkAppointment(itemId: string, appointmentId: string, doctorId?: string, doctorName?: string) {
+  db.update('treatment_plan_items', itemId, { ...(doctorId && {doctor_membership_id: doctorId, doctor_name:doctorName}), appointment_id: appointmentId, status: 'in_progress' });
 }
 
 /** The ids of the appointments that were booked for a plan item. */
@@ -83,6 +83,7 @@ export function createPlanFromTemplate(patientId: string, template: TreatmentPla
       status: 'planned' as const,
       sort_order: index + 1,
     })),
+    "treatment_plan.create",
   );
   return plan;
 }

@@ -17,8 +17,8 @@ async function fetchAllPatients(): Promise<Patient[]> {
   }
 }
 
-export function usePatients() {
-  return useQuery({ queryKey: keys.patients, queryFn: fetchAllPatients });
+export function usePatients(enabled = true) {
+  return useQuery({ enabled, queryKey: keys.patients, queryFn: fetchAllPatients });
 }
 
 export function usePatient(id: string) {

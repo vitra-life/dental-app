@@ -5,7 +5,7 @@ import { Modal } from '@/components/ui/modal';
 import { APPOINTMENT_DURATIONS, DEFAULT_APPOINTMENT_DURATION } from '@/constants/schedule';
 import { useCreateAppointment } from '@/data/appointments';
 import { useDoctors } from '@/data/doctors';
-import { useMe } from '@/data/session';
+import { useMe, usePermissions } from '@/data/session';
 import { errorMessage, errorReason } from '@/lib/api/errors';
 import { formatNumber } from '@/lib/format';
 import { bookableDuration } from '@/lib/schedule';
@@ -30,7 +30,8 @@ interface AppointmentFormProps {
  */
 export function AppointmentForm({ date, startTime, patients, services, onClose, onSaved }: AppointmentFormProps) {
   const createAppointment = useCreateAppointment();
-  const { data: doctors = [] } = useDoctors();
+  const { canFor, shares } = usePermissions();
+  const doctors = (useDoctors().data ?? []).filter(d => canFor('appointment.create', d.membership_id));
   const { data: me } = useMe();
   const myMembership = me?.clinics.find((c) => c.clinic_id === me.active_clinic_id)?.membership_id;
   const [form, setForm] = useState({
@@ -46,8 +47,8 @@ export function AppointmentForm({ date, startTime, patients, services, onClose, 
 
   /** The patient's active plans that still have something to book. */
   const plans = useMemo(
-    () => (form.patient_id ? activePlans(form.patient_id, services).map((plan) => ({ plan, items: bookableItems(plan) })).filter((p) => p.items.length > 0) : []),
-    [form.patient_id, services],
+    () => (form.patient_id ? activePlans(form.patient_id, services).map((plan) => ({ plan, items: bookableItems(plan).filter(i => i.doctor_membership_id ? canFor("treatment_plan.update", i.doctor_membership_id) && canFor("appointment.create", i.doctor_membership_id) : shares(["client.view","treatment_plan.update"],patients.find(p=>p.id===form.patient_id)?.doctor_membership_ids ?? [])) })).filter((p) => p.items.length > 0) : []),
+    [form.patient_id, services, canFor, shares, patients],
   );
 
   /** Fills the service and its length from the chosen plan item. */
@@ -60,6 +61,7 @@ export function AppointmentForm({ date, startTime, patients, services, onClose, 
     setForm({
       ...form,
       plan_item_id: itemId,
+      doctor_membership_id: item.doctor_membership_id || form.doctor_membership_id,
       service_id: item.service_id ?? form.service_id,
       duration_minutes: bookableDuration(item.service?.duration_minutes),
     });
@@ -81,6 +83,10 @@ export function AppointmentForm({ date, startTime, patients, services, onClose, 
       showToast('بیمار، خدمت، پزشک، تاریخ و ساعت را انتخاب کنید', 'error');
       return;
     }
+    if (form.plan_item_id && !canFor("treatment_plan.update", doctorId)) {
+      showToast("برای این پزشک دسترسی تغییر مرحله ندارید", "error");
+      return;
+    }
     try {
       const appointment = await createAppointment.mutateAsync({
         patient_id: form.patient_id,
@@ -91,7 +97,7 @@ export function AppointmentForm({ date, startTime, patients, services, onClose, 
         duration_minutes: form.duration_minutes,
         notes: form.notes || null,
       });
-      if (form.plan_item_id) linkAppointment(form.plan_item_id, appointment.id);
+      if (form.plan_item_id) linkAppointment(form.plan_item_id, appointment.id, doctorId, appointment.doctor?.full_name);
       showToast('نوبت ثبت شد');
       onSaved();
     } catch (error) {
@@ -146,7 +152,7 @@ export function AppointmentForm({ date, startTime, patients, services, onClose, 
         </div>
         <div>
           <label className="label-field">پزشک *</label>
-          <select className="input-field" value={doctorId} onChange={(e) => setForm({ ...form, doctor_membership_id: e.target.value })}>
+          <select className="input-field" disabled={!!plans.flatMap(p => p.items).find(i => i.id === form.plan_item_id)?.doctor_membership_id} value={doctorId} onChange={(e) => setForm({ ...form, doctor_membership_id: e.target.value })}>
             <option value="">-- انتخاب پزشک --</option>
             {doctors.map((d) => (
               <option key={d.membership_id} value={d.membership_id}>

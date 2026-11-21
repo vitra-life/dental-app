@@ -17,6 +17,7 @@ interface PermissionChecklistProps {
   selection: Selection;
   onChange: (selection: Selection) => void;
   readOnly?: boolean;
+  doctorId?: string | null;
 }
 
 /**
@@ -24,9 +25,10 @@ interface PermissionChecklistProps {
  * group. Items the signed-in workspace doesn't hold are disabled: nobody can
  * grant what they don't have.
  */
-export function PermissionChecklist({ selection, onChange, readOnly = false }: PermissionChecklistProps) {
+export function PermissionChecklist({ selection, onChange, doctorId, readOnly = false }: PermissionChecklistProps) {
   const { data: catalog = [] } = usePermissionCatalog();
-  const { granted: caller } = usePermissions();
+  const { granted, canFor } = usePermissions();
+  const caller = doctorId === undefined ? granted : new Set([...granted].filter(code=>canFor(code,doctorId)));
   return (
     <div className="space-y-2">
       {catalog.map((group) => (

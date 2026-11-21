@@ -1,3 +1,4 @@
+import { allowsDoctor, sharesDoctor, type PermissionScopes } from './doctor-access';
 import { createSeedData } from '@/constants/seed';
 import { todayISO as today } from '@/lib/date';
 import type { Database, TableName, Tables } from '@/lib/types';
@@ -11,7 +12,7 @@ import type { Database, TableName, Tables } from '@/lib/types';
  */
 
 // v2: patients, appointments and services moved to the API.
-const STORAGE_KEY = 'dentaclinic:data:v2';
+let storageKey = 'dentaclinic:data:v2';
 
 export type Insert<T extends TableName> = Partial<Omit<Tables[T], 'id'>>;
 export type Patch<T extends TableName> = Partial<Omit<Tables[T], 'id' | 'created_at'>>;
@@ -59,10 +60,23 @@ const foreignKeys: { table: TableName; column: string; parent: TableName; onDele
   { table: 'sms_messages', column: 'campaign_id', parent: 'sms_campaigns', onDelete: 'cascade' },
 ];
 
-function loadData(): Database {
+function clinicSeed(clinicId?: string): Database {
   const seed = createSeedData();
+  if (clinicId) {
+    for (const table of Object.keys(seed) as TableName[]) {
+      for (const row of seed[table]) {
+        row.clinic_id = clinicId;
+        if ('staff_id' in row && row.staff_id) row.doctor_membership_id = row.staff_id;
+      }
+    }
+  }
+  return seed;
+}
+
+function loadData(clinicId?: string): Database {
+  const seed = clinicSeed(clinicId);
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(storageKey);
     if (!raw) return seed;
     const saved = JSON.parse(raw) as Partial<Database>;
     // Tables missing from an older save fall back to the seed.
@@ -74,9 +88,178 @@ function loadData(): Database {
 
 let data: Database = loadData();
 
+interface ClinicStoreContext {
+  clinicId: string;
+  scopes: PermissionScopes;
+  hasPatient?: (id: string) => boolean;
+  patientDoctors: (id: string) => readonly string[];
+  appointmentName?: (id: string) => string | null;
+  appointmentDoctor: (id: string) => string | null;
+}
+
+let context: ClinicStoreContext | undefined;
+
+export function selectClinic(next: ClinicStoreContext) {
+  const key = 'dentaclinic:data:v3:' + next.clinicId;
+  if (storageKey !== key) {
+    storageKey = key;
+    data = loadData(next.clinicId);
+  }
+  context = next;
+}
+
+const reads: Partial<Record<TableName, string>> = {
+  sms_campaigns: 'sms_campaign.view',
+  sms_messages: 'sms_campaign.view',
+  treatments: 'treatment.view',
+  dental_records: 'dental_chart.view',
+  rvg_images: 'xray.view',
+  invoices: 'invoice.view',
+  invoice_items: 'invoice.view',
+  payments: 'invoice.view',
+  installments: 'invoice.view',
+  lab_orders: 'lab_order.view',
+  lab_payments: 'lab_order.view',
+  treatment_plans: 'treatment_plan.view',
+  treatment_plan_items: 'treatment_plan.view',
+};
+
+type OwnedRow = {
+  doctor_membership_id?: string | null;
+  patient_id?: string | null;
+  appointment_id?: string | null;
+  invoice_id?: string;
+  lab_order_id?: string | null;
+  staff_id?: string | null;
+  id?: string;
+};
+
+export function doctorOf(row: OwnedRow): string | null {
+  if (row.invoice_id) {
+    const parent = data.invoices.find((i) => i.id === row.invoice_id);
+    return parent ? doctorOf(parent) : null;
+  }
+  if (row.lab_order_id) {
+    const parent = data.lab_orders.find((i) => i.id === row.lab_order_id);
+    return parent ? doctorOf(parent) : null;
+  }
+  return (
+    row.doctor_membership_id ??
+    (row.appointment_id && context?.appointmentDoctor(row.appointment_id)) ??
+    row.staff_id ??
+    null
+  );
+}
+
+const writeCodes: Partial<Record<TableName, [string, string, string]>> = {
+  sms_campaigns: ['sms_campaign.create', 'sms_campaign.update', 'sms_campaign.delete'],
+  sms_messages: ['sms_campaign.create', 'sms_campaign.update', 'sms_campaign.delete'],
+  invoices: ['invoice.create', 'invoice.update', 'invoice.update'],
+  invoice_items: ['invoice.create', 'invoice.update', 'invoice.update'],
+  installments: ['invoice.create', 'invoice.update', 'invoice.update'],
+  payments: ['payment.create', 'payment.create', 'payment.create'],
+  lab_orders: ['lab_order.create', 'lab_order.update', 'lab_order.update'],
+  lab_payments: ['lab_payment.create', 'lab_payment.create', 'lab_payment.create'],
+  treatments: ['treatment.create', 'treatment.create', 'treatment.create'],
+  dental_records: ['dental_chart.update', 'dental_chart.update', 'dental_chart.update'],
+  rvg_images: ['xray.upload', 'xray.upload', 'xray.delete'],
+  treatment_plans: ['treatment_plan.create', 'treatment_plan.update', 'treatment_plan.delete'],
+  treatment_plan_items: ['treatment_plan.update', 'treatment_plan.update', 'treatment_plan.update'],
+};
+
+function mayWrite(table: TableName, row: OwnedRow, op: 0 | 1 | 2, action?: string): boolean {
+  const code = action ?? writeCodes[table]?.[op];
+  if (!context || !code) return true;
+  if (table === 'treatment_plans') {
+    if (!sharesDoctor(context.scopes, [code, 'client.view'], context.patientDoctors(row.patient_id ?? '')))
+      return false;
+    return (
+      op !== 2 ||
+      data.treatment_plan_items
+        .filter((i) => i.plan_id === row.id)
+        .every((i) => allowsDoctor(context!.scopes, code, doctorOf(i)))
+    );
+  }
+  if (table === 'treatment_plan_items' && !doctorOf(row)) {
+    return sharesDoctor(context.scopes, [code, 'client.view'], context.patientDoctors(row.patient_id ?? ''));
+  }
+  return allowsDoctor(context.scopes, code, doctorOf(row));
+}
+
+function visible(table: TableName, row: OwnedRow, summary?: string): boolean {
+  const code = reads[table];
+  if (!context || !code) return true;
+  const codes = summary ? [code, summary] : [code];
+  if (
+    summary &&
+    table === 'treatment_plan_items' &&
+    !codes.every((c) => allowsDoctor(context!.scopes, c, doctorOf(row)))
+  )
+    return false;
+  if (table === 'treatment_plans' || table === 'treatment_plan_items') {
+    return sharesDoctor(context.scopes, [...codes, 'client.view'], context.patientDoctors(row.patient_id ?? ''));
+  }
+  return codes.every((c) => allowsDoctor(context!.scopes, c, doctorOf(row)));
+}
+
+/** Preserve attribution when a legacy step's linked appointment becomes available. */
+export function resolvePlanDoctors() {
+  if (!context) return;
+  let changed = false;
+  for (const step of data.treatment_plan_items) {
+    if (!step.appointment_id || (step.doctor_membership_id && step.doctor_name)) continue;
+    const id = context.appointmentDoctor(step.appointment_id);
+    if (!id || (step.doctor_membership_id && step.doctor_membership_id !== id)) continue;
+    const name = context.appointmentName?.(step.appointment_id);
+    if (step.doctor_membership_id === id && !name) continue;
+    step.doctor_membership_id = id;
+    step.doctor_name = name ?? null;
+    changed = true;
+  }
+  if (changed) persist();
+}
+
+/** Import only rows traceable to this clinic. Keep the original v2 archive intact. */
+export function importLegacyRows() {
+  if (!context) return;
+  try {
+    const raw = localStorage.getItem('dentaclinic:data:v2');
+    if (!raw) return;
+    const legacy = JSON.parse(raw) as Partial<Database>;
+    const marker = storageKey + ':imported';
+    const imported = new Set<string>(JSON.parse(localStorage.getItem(marker) ?? '[]'));
+    const initial = imported.size;
+    for (const table of Object.keys(data) as TableName[]) {
+      for (const row of legacy[table] ?? []) {
+        const key = table + ':' + row.id;
+        if (imported.has(key)) continue;
+        const local = row.clinic_id
+          ? row.clinic_id === context.clinicId
+          : ('patient_id' in row && row.patient_id && context.hasPatient?.(row.patient_id)) ||
+            ('appointment_id' in row && row.appointment_id && context.appointmentDoctor(row.appointment_id)) ||
+            ('invoice_id' in row && imported.has('invoices:' + row.invoice_id)) ||
+            ('lab_order_id' in row && imported.has('lab_orders:' + row.lab_order_id));
+        if (!local) continue;
+        const target: Tables[TableName][] = data[table];
+        const existing = target.findIndex((r) => r.id === row.id);
+        const migrated = { ...row, clinic_id: context.clinicId, doctor_membership_id: doctorOf(row) };
+        if (existing < 0) target.push(migrated);
+        else target[existing] = migrated;
+        imported.add(key);
+      }
+    }
+    if (imported.size !== initial) {
+      localStorage.setItem(storageKey, JSON.stringify(data));
+      localStorage.setItem(marker, JSON.stringify([...imported]));
+    }
+  } catch {
+    /* Malformed or unavailable legacy data stays in the archive. */
+  }
+}
+
 function persist() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    localStorage.setItem(storageKey, JSON.stringify(data));
   } catch {
     // Storage unavailable (private mode, quota): keep working in memory.
   }
@@ -95,25 +278,28 @@ const copy = <V>(value: V): V => structuredClone(value);
 
 // ── Reads ───────────────────────────────────────────────────────────────
 
-export function list<T extends TableName>(table: T, where?: (row: Tables[T]) => boolean): Tables[T][] {
-  const all = rows(table);
-  return copy(where ? all.filter(where) : all);
+export function list<T extends TableName>(table: T, where?: (row: Tables[T]) => boolean, summary?: string): Tables[T][] {
+  const all = rows(table).filter(row => visible(table,row,summary));
+  const result = copy(where ? all.filter(where) : all);
+  if (context && reads[table]) for (const row of result) row.doctor_membership_id ??= doctorOf(row);
+  return result;
 }
 
 export function get<T extends TableName>(table: T, id: string): Tables[T] | null {
-  const row = rows(table).find((r) => r.id === id);
+  const row = rows(table).find((r) => r.id === id && visible(table,r));
   return row ? copy(row) : null;
 }
 
 export function first<T extends TableName>(table: T, where?: (row: Tables[T]) => boolean): Tables[T] | null {
-  const row = where ? rows(table).find(where) : rows(table)[0];
+  const row = list(table,where)[0];
   return row ? copy(row) : null;
 }
 
 // ── Writes ──────────────────────────────────────────────────────────────
 
-export function insertMany<T extends TableName>(table: T, values: Insert<T>[]): Tables[T][] {
-  const created = values.map((v) => ({ ...defaults[table](), created_at: now(), ...v, id: newId() }) as Tables[T]);
+export function insertMany<T extends TableName>(table: T, values: Insert<T>[], action?: string): Tables[T][] {
+  const created = values.map((v) => ({ ...defaults[table](), created_at: now(), ...(context && {clinic_id:context.clinicId}), ...v, id: newId() }) as Tables[T]);
+  if (created.some(row => !mayWrite(table,row,0,action))) throw new Error("دسترسی ثبت برای این پزشک ندارید");
   data = { ...data, [table]: [...rows(table), ...created] };
   persist();
   return copy(created);
@@ -123,12 +309,12 @@ export function insert<T extends TableName>(table: T, values: Insert<T>): Tables
   return insertMany(table, [values])[0];
 }
 
-export function updateWhere<T extends TableName>(table: T, where: (row: Tables[T]) => boolean, patch: Patch<T>): Tables[T][] {
+export function updateWhere<T extends TableName>(table: T, where: (row: Tables[T]) => boolean, patch: Patch<T>, action?: string): Tables[T][] {
   const updated: Tables[T][] = [];
   data = {
     ...data,
     [table]: rows(table).map((r) => {
-      if (!where(r)) return r;
+      if (!where(r) || !mayWrite(table,r,1,action) || !mayWrite(table,{...r,...patch},1,action)) return r;
       const next = { ...r, ...patch };
       updated.push(next);
       return next;
@@ -138,8 +324,8 @@ export function updateWhere<T extends TableName>(table: T, where: (row: Tables[T
   return copy(updated);
 }
 
-export function update<T extends TableName>(table: T, id: string, patch: Patch<T>): Tables[T] | null {
-  return updateWhere(table, (r) => r.id === id, patch)[0] ?? null;
+export function update<T extends TableName>(table: T, id: string, patch: Patch<T>, action?: string): Tables[T] | null {
+  return updateWhere(table, (r) => r.id === id, patch, action)[0] ?? null;
 }
 
 function deleteRows(table: TableName, ids: Set<string>) {
@@ -162,7 +348,7 @@ function deleteRows(table: TableName, ids: Set<string>) {
 
 /** Removes matching rows, applying the cascade / set-null rules of their foreign keys. */
 export function removeWhere<T extends TableName>(table: T, where: (row: Tables[T]) => boolean) {
-  deleteRows(table, new Set(rows(table).filter(where).map((r) => r.id)));
+  deleteRows(table, new Set(list(table).filter(row => where(row) && mayWrite(table,row,2)).map((r) => r.id)));
   persist();
 }
 
@@ -172,9 +358,9 @@ export function remove<T extends TableName>(table: T, id: string) {
 
 /** Discards every local change and restores the sample data. */
 export function resetStore() {
-  data = createSeedData();
+  data = clinicSeed(context?.clinicId);
   try {
-    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(storageKey);
   } catch {
     // ignore
   }
@@ -216,7 +402,7 @@ export function withOne<R, K extends string, T extends TableName>(
   table: T,
   foreignKey: keyof R,
 ): (R & { [P in K]?: Tables[T] })[] {
-  const byId = new Map(rows(table).map((r) => [r.id, r]));
+  const byId = new Map(list(table).map((r) => [r.id, r]));
   return items.map((item) => {
     const parent = byId.get(item[foreignKey] as unknown as string);
     return { ...item, [as]: parent ? copy(parent) : undefined } as R & { [P in K]?: Tables[T] };
@@ -229,8 +415,9 @@ export function withMany<R extends { id: string }, K extends string, T extends T
   as: K,
   table: T,
   foreignKey: keyof Tables[T],
+  summary?: string,
 ): (R & { [P in K]: Tables[T][] })[] {
-  const children = rows(table);
+  const children = list(table,undefined,summary);
   return items.map((item) => ({
     ...item,
     [as]: copy(children.filter((c) => (c[foreignKey] as unknown) === item.id)),

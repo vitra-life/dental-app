@@ -1,3 +1,4 @@
+import { useDoctorField } from '@/data/use-doctor-field';
 import { useState, useEffect } from 'react';
 import { JalaliDateInput } from '@/components/ui/jalali-date-input';
 import { Modal } from '@/components/ui/modal';
@@ -15,6 +16,7 @@ export function LabOrderForm({ labs, patients, preselectedLab, onClose, onSaved 
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const doctor = useDoctorField('lab_order.create');
   const [form, setForm] = useState({
     lab_id: preselectedLab?.id || '',
     patient_id: '',
@@ -36,7 +38,7 @@ export function LabOrderForm({ labs, patients, preselectedLab, onClose, onSaved 
   function save() {
     if (!form.lab_id || !form.patient_id || !form.service_name) { showToast('لابراتوار، بیمار و خدمت الزامی است', 'error'); return; }
     setSaving(true);
-    db.insert('lab_orders', {
+    db.insert('lab_orders', { doctor_membership_id: doctor.id,
       lab_id: form.lab_id,
       patient_id: form.patient_id,
       service_name: form.service_name,
@@ -56,6 +58,7 @@ export function LabOrderForm({ labs, patients, preselectedLab, onClose, onSaved 
   return (
     <Modal open onClose={onClose} title="سفارش لابراتوار" size="md">
       <div className="space-y-4">
+          {doctor.field}
         <div>
           <label className="label-field">لابراتوار *</label>
           <select className="input-field" value={form.lab_id} onChange={(e) => setForm({ ...form, lab_id: e.target.value })}>
@@ -107,7 +110,7 @@ export function LabOrderForm({ labs, patients, preselectedLab, onClose, onSaved 
           <textarea className="input-field min-h-[60px]" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
         </div>
         <div className="flex items-center gap-2">
-          <button onClick={save} disabled={saving} className="btn-primary flex-1">{saving ? 'در حال ثبت...' : 'ثبت سفارش'}</button>
+          <button onClick={save} disabled={saving || !doctor.valid} className="btn-primary flex-1">{saving ? 'در حال ثبت...' : 'ثبت سفارش'}</button>
           <button onClick={onClose} className="btn-secondary">انصراف</button>
         </div>
       </div>

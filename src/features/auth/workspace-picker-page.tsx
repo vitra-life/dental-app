@@ -1,21 +1,15 @@
-import { useState } from 'react';
-import { Building2, ChevronLeft, UserRound } from 'lucide-react';
-import { useLogout, useSwitchWorkspace, type Me } from '@/data/session';
+import { Building2, ChevronLeft } from 'lucide-react';
+import { useLogout, useSwitchClinic, type Me } from '@/data/session';
 import { errorMessage } from '@/lib/api/errors';
 import { AuthCard } from './auth-card';
 
-/**
- * After login, for someone with several workspaces: first the clinic (when
- * there are several), then the position to work in.
- */
 export function WorkspacePickerPage({ me }: { me: Me }) {
-  const switchWorkspace = useSwitchWorkspace();
+  const switchClinic = useSwitchClinic();
   const logout = useLogout();
-  const [clinicId, setClinicId] = useState(me.clinics.length === 1 ? me.clinics[0].clinic_id : null);
-  const clinic = me.clinics.find((c) => c.clinic_id === clinicId);
-
   const logoutButton = (
-    <button onClick={() => logout.mutate()} className="btn-secondary w-full py-2.5 mt-2">خروج</button>
+    <button onClick={() => logout.mutate()} className="btn-secondary w-full py-2.5 mt-2">
+      خروج
+    </button>
   );
 
   if (me.clinics.length === 0) {
@@ -29,43 +23,20 @@ export function WorkspacePickerPage({ me }: { me: Me }) {
     );
   }
 
-  if (!clinic) {
-    return (
-      <AuthCard title="انتخاب کلینیک" subtitle={`${me.user.full_name}، در کدام کلینیک کار می‌کنید؟`}>
-        <div className="space-y-2">
-          {me.clinics.map((c) => (
-            <Choice
-              key={c.clinic_id}
-              icon={<Building2 size={18} className="text-primary-600 shrink-0" />}
-              title={c.clinic_name}
-              subtitle={c.workspaces.map((w) => w.label).join('، ')}
-              onClick={() => setClinicId(c.clinic_id)}
-            />
-          ))}
-          {logoutButton}
-        </div>
-      </AuthCard>
-    );
-  }
-
   return (
-    <AuthCard title="انتخاب جایگاه" subtitle={`در ${clinic.clinic_name} با کدام جایگاه کار می‌کنید؟`}>
+    <AuthCard title="انتخاب کلینیک" subtitle={`${me.user.full_name}، در کدام کلینیک کار می‌کنید؟`}>
       <div className="space-y-2">
-        {clinic.workspaces.map((w) => (
+        {me.clinics.map((c) => (
           <Choice
-            key={w.id}
-            icon={<UserRound size={18} className="text-primary-600 shrink-0" />}
-            title={w.label}
-            disabled={switchWorkspace.isPending}
-            onClick={() => switchWorkspace.mutate(w.id)}
+            key={c.clinic_id}
+            icon={<Building2 size={18} className="text-primary-600 shrink-0" />}
+            title={c.clinic_name}
+            subtitle={c.workspaces.map((w) => w.label).join('، ')}
+            disabled={switchClinic.isPending}
+            onClick={() => switchClinic.mutate(c.clinic_id)}
           />
         ))}
-        {switchWorkspace.error && <p role="alert" className="text-sm text-error-600">{errorMessage(switchWorkspace.error)}</p>}
-        {me.clinics.length > 1 && (
-          <button onClick={() => setClinicId(null)} className="btn-ghost w-full text-sm">
-            کلینیک دیگر
-          </button>
-        )}
+        {switchClinic.error && <p role="alert">{errorMessage(switchClinic.error)}</p>}
         {logoutButton}
       </div>
     </AuthCard>

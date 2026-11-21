@@ -6,9 +6,9 @@ import * as db from '@/lib/store';
  * API, so the balance is computed when it is shown rather than stored.
  * A negative value is credit.
  */
-export function patientBalances(): Map<string, number> {
+export function patientBalances(summary?: string): Map<string, number> {
   const balances = new Map<string, number>();
-  for (const invoice of db.list('invoices')) {
+  for (const invoice of db.list('invoices', undefined, summary)) {
     balances.set(invoice.patient_id, (balances.get(invoice.patient_id) ?? 0) + invoice.balance);
   }
   return balances;

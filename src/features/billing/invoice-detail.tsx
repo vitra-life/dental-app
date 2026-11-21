@@ -24,7 +24,8 @@ export function InvoiceDetail({ invoice, onClose, onUpdated }: {
   onClose: () => void;
   onUpdated: () => void;
 }) {
-  const { can } = usePermissions();
+  const { canFor } = usePermissions();
+  const can = (code:string) => canFor(code, invoice.doctor_membership_id);
   const [items, setItems] = useState<InvoiceItem[]>([]);
   const [installments, setInstallments] = useState<Installment[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
@@ -61,7 +62,7 @@ export function InvoiceDetail({ invoice, onClose, onUpdated }: {
       paid_amount: newPaid,
       balance: newBalance,
       status: newStatus,
-    });
+    }, CAN.createPayment);
 
     if (invoice.payment_type === 'installment' && installments.length > 0) {
       const unpaid = installments.find((inst) => !inst.paid);
@@ -70,7 +71,7 @@ export function InvoiceDetail({ invoice, onClose, onUpdated }: {
           paid: true,
           paid_date: todayISO(),
           payment_id: payment.id,
-        });
+        }, CAN.createPayment);
       }
     }
 
@@ -82,6 +83,7 @@ export function InvoiceDetail({ invoice, onClose, onUpdated }: {
   }
 
   function updateInstallmentDueDate(instId: string, dueDate: string) {
+    if (!can(CAN.updateInvoice)) return;
     db.update('installments', instId, { due_date: dueDate });
     showToast('تاریخ قسط بروزرسانی شد');
     load();
@@ -153,7 +155,7 @@ export function InvoiceDetail({ invoice, onClose, onUpdated }: {
                               variant="inline"
                               clearable={false}
                               value={inst.due_date}
-                              disabled={inst.paid}
+                              disabled={inst.paid || !can(CAN.updateInvoice)}
                               onChange={(dueDate) => updateInstallmentDueDate(inst.id, dueDate)}
                               className="text-xs text-surface-500 bg-transparent border-0 outline-hidden cursor-pointer hover:text-primary-600 transition-colors"
                             />

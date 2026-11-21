@@ -49,7 +49,7 @@ const nextStep: Partial<Record<LabOrder['status'], { to: LabOrder['status']; act
 };
 
 export function Lab({ onOpenPatient }: LabProps) {
-  const { can } = usePermissions();
+  const { can, canFor } = usePermissions();
   const [tab, setTab] = useState<LabTab>('orders');
   const [statusFilter, setStatusFilter] = useState<OrderFilter>('all');
   const [labs, setLabs] = useState<LabRow[]>([]);
@@ -69,7 +69,9 @@ export function Lab({ onOpenPatient }: LabProps) {
     setLoading(true);
     const orderRows = db.orderBy(db.list('lab_orders'), 'created_at', { ascending: false });
     const paymentRows = db.orderBy(db.list('lab_payments'), 'payment_date', { ascending: false });
-    setLabs(db.orderBy(db.list('labs'), 'name'));
+    setLabs(db.orderBy(db.list('labs').map(lab => ({...lab, balance: Math.max(0,
+      orderRows.filter(o => o.lab_id === lab.id).reduce((sum,o) => sum+o.price,0) -
+      paymentRows.filter(p => p.lab_id === lab.id).reduce((sum,p) => sum+p.amount,0))})), 'name'));
     setLabServices(db.list('lab_services'));
     setOrderRows(db.withOne(orderRows, 'lab', 'labs', 'lab_id'));
     setLabPayments(db.withOne(paymentRows, 'lab', 'labs', 'lab_id'));
@@ -150,7 +152,7 @@ export function Lab({ onOpenPatient }: LabProps) {
                     </div>
                     {step && (
                       <div className="flex gap-2 mt-3 pt-3 border-t border-surface-100">
-                        {can(CAN.updateLabOrder) && (<button onClick={() => advanceOrder(order)} className={`btn-chip ${step.className}`}>{step.action}</button>)}
+                        {canFor(CAN.updateLabOrder, order.doctor_membership_id ?? order.staff_id) && (<button onClick={() => advanceOrder(order)} className={`btn-chip ${step.className}`}>{step.action}</button>)}
                       </div>
                     )}
                   </div>

@@ -14,7 +14,7 @@ import { loadReportStats } from './report-stats';
 const planHeaders = ['بیمار', 'عنوان طرح', 'مرحله', 'جمع کل', 'انجام‌شده', 'مانده', 'وضعیت'];
 
 export function Reports() {
-  const clinic = useClinicData();
+  const clinic = useClinicData('report.view');
   const data = clinic.data ? loadReportStats(clinic.data) : null;
 
   if (!data && clinic.error) return <LoadError error={clinic.error} onRetry={clinic.refetch} />;

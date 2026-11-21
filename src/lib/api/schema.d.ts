@@ -54,7 +54,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/auth/switch-workspace": {
+    "/api/v1/auth/switch-clinic": {
         parameters: {
             query?: never;
             header?: never;
@@ -63,11 +63,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Chooses the workspace (and so the clinic) to work in; returns a new
-         *     access token. 403 if the workspace isn't the user's or isn't active.
-         */
-        post: operations["AuthController_switchWorkspace_v1"];
+        /** Selects an eligible clinic and returns an access token for the new context. */
+        post: operations["AuthController_switchClinic_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -617,6 +614,9 @@ export interface components {
             workspaces: components["schemas"]["MeWorkspaceDto"][];
         };
         MeDto: {
+            permission_scopes: {
+                [key: string]: string[] | null;
+            };
             user: components["schemas"]["MeUserDto"];
             /** @description The clinics the user has an active workspace in. */
             clinics: components["schemas"]["MeClinicDto"][];
@@ -639,8 +639,8 @@ export interface components {
         RefreshDto: {
             refresh_token: string;
         };
-        SwitchWorkspaceDto: {
-            workspace_id: string;
+        SwitchClinicDto: {
+            clinic_id: string;
         };
         WorkspaceSwitchDto: {
             me: components["schemas"]["MeDto"];
@@ -913,6 +913,7 @@ export interface components {
             updated_at: string;
             /** @description How many appointments the client has, in any status. */
             appointment_count: number;
+            doctor_membership_ids: string[];
             /**
              * Format: date-time
              * @description Start of the client's latest completed appointment.
@@ -944,6 +945,7 @@ export interface components {
             blood_type?: "A+" | "A-" | "B+" | "B-" | "AB+" | "AB-" | "O+" | "O-" | null;
             /** @example 09121234567 */
             emergency_phone?: string | null;
+            registration_doctor_id?: string;
             first_name: string;
             last_name: string;
             /** Format: email */
@@ -1297,7 +1299,7 @@ export interface operations {
             };
         };
     };
-    AuthController_switchWorkspace_v1: {
+    AuthController_switchClinic_v1: {
         parameters: {
             query?: never;
             header?: never;
@@ -1306,7 +1308,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SwitchWorkspaceDto"];
+                "application/json": components["schemas"]["SwitchClinicDto"];
             };
         };
         responses: {

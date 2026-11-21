@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { Modal } from '@/components/ui/modal';
-import { useCan } from '@/data/session';
+import { useCan, usePermissions } from '@/data/session';
 import { useSetWorkspacePermissions, type Workspace } from '@/data/staff';
 import { usePermissionCatalog, useTemplates } from '@/data/templates';
 import { CAN } from '@/lib/permissions';
@@ -17,7 +17,8 @@ interface WorkspacePermissionsModalProps {
 
 /** What one workspace may do: the catalogue as a checklist, with «fill from a template». */
 export function WorkspacePermissionsModal({ workspace, onClose }: WorkspacePermissionsModalProps) {
-  const canEdit = useCan(CAN.updateWorkspace) && !workspace.is_admin;
+  const {canFor} = usePermissions();
+  const canEdit = canFor(CAN.updateWorkspace,workspace.doctor_membership_id) && !workspace.is_admin;
   const canUseTemplates = useCan(CAN.viewTemplates);
   const { data: catalog = [] } = usePermissionCatalog();
   const { data: templates = [] } = useTemplates({ enabled: canEdit && canUseTemplates });
@@ -26,7 +27,7 @@ export function WorkspacePermissionsModal({ workspace, onClose }: WorkspacePermi
 
   function fillFrom(templateId: string) {
     const template = templates.find((t) => t.id === templateId);
-    if (template) setSelection(new Set([...selection, ...template.permissions]));
+    if (template) setSelection(new Set([...selection, ...template.permissions.filter(code=>canFor(code,workspace.doctor_membership_id))]));
   }
 
   async function submit() {
@@ -63,7 +64,7 @@ export function WorkspacePermissionsModal({ workspace, onClose }: WorkspacePermi
                 {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </select>
             )}
-            <PermissionChecklist selection={selection} onChange={setSelection} readOnly={!canEdit} />
+            <PermissionChecklist doctorId={workspace.doctor_membership_id} selection={selection} onChange={setSelection} readOnly={!canEdit} />
           </>
         )}
         <div className="flex gap-3 pt-2">

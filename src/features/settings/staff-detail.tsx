@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { KeyRound, ShieldCheck, Trash2 } from 'lucide-react';
 import { CheckboxList } from '@/components/ui/checkbox-list';
 import { Modal } from '@/components/ui/modal';
-import { useActiveWorkspace, useCan } from '@/data/session';
+import { usePermissions, useCan } from '@/data/session';
 import {
   useCreateWorkspace,
   useDeleteWorkspace,
@@ -195,9 +195,7 @@ function DoctorProfileSection({ member }: { member: StaffMember }) {
 /** The person's positions: each with what it may do, on/off and remove; plus adding a position. */
 function WorkspacesSection({ member, staff, onEdit }: { member: StaffMember; staff: StaffMember[]; onEdit: (w: Workspace) => void }) {
   const canCreate = useCan(CAN.createWorkspace);
-  const canUpdate = useCan(CAN.updateWorkspace);
-  const canDelete = useCan(CAN.deleteWorkspace);
-  const { workspace: active } = useActiveWorkspace();
+  const { canFor } = usePermissions();
   const update = useUpdateWorkspace();
   const remove = useDeleteWorkspace();
 
@@ -223,7 +221,7 @@ function WorkspacesSection({ member, staff, onEdit }: { member: StaffMember; sta
     <section className="pt-4 border-t border-surface-100">
       <SectionTitle>جایگاه‌ها و دسترسی‌ها</SectionTitle>
       <p className="text-xs text-surface-500 mb-2">
-        هر جایگاه دسترسی‌های خودش را دارد. در جایگاه وابسته به یک پزشک فقط نوبت‌ها و بیماران همان پزشک دیده می‌شود.
+        دسترسی‌های جایگاه‌های فعال در این کلینیک برای هر پزشک و هر اقدام جداگانه محاسبه می‌شوند.
       </p>
       {member.workspaces.length === 0 && <p className="text-sm text-surface-400">جایگاهی ندارد؛ نمی‌تواند در این کلینیک کار کند.</p>}
       <ul className="divide-y divide-surface-100">
@@ -237,12 +235,12 @@ function WorkspacesSection({ member, staff, onEdit }: { member: StaffMember; sta
               <ShieldCheck size={13} />
               دسترسی‌ها
             </button>
-            {canUpdate && w.id !== active?.id && (
+            {canFor(CAN.updateWorkspace,w.doctor_membership_id) && (
               <button type="button" onClick={() => setActive(w, !w.is_active)} disabled={update.isPending} className="text-xs text-primary-600 hover:underline">
                 {w.is_active ? 'غیرفعال کردن' : 'فعال کردن'}
               </button>
             )}
-            {canDelete && w.id !== active?.id && (
+            {canFor(CAN.deleteWorkspace,w.doctor_membership_id) && (
               <button type="button" onClick={() => removeWorkspace(w)} title="حذف جایگاه" className="p-1 rounded-lg text-surface-300 hover:bg-error-50 hover:text-error-500">
                 <Trash2 size={14} />
               </button>

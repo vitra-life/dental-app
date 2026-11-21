@@ -38,6 +38,7 @@ export interface Service {
 }
 
 export interface Patient {
+  doctor_membership_ids?: string[];
   id: string;
   first_name: string;
   last_name: string;
@@ -88,6 +89,7 @@ export interface Appointment {
 }
 
 export interface Treatment {
+  doctor_membership_id?: string | null;
   id: string;
   patient_id: string;
   appointment_id: string | null;
@@ -105,6 +107,7 @@ export interface Treatment {
 }
 
 export interface DentalRecord {
+  doctor_membership_id?: string | null;
   id: string;
   patient_id: string;
   tooth_number: number;
@@ -116,6 +119,7 @@ export interface DentalRecord {
 }
 
 export interface Invoice {
+  doctor_membership_id?: string | null;
   id: string;
   patient_id: string;
   appointment_id: string | null;
@@ -174,6 +178,7 @@ export interface Installment {
 }
 
 export interface RvgImage {
+  doctor_membership_id?: string | null;
   id: string;
   patient_id: string;
   image_url: string;
@@ -206,6 +211,7 @@ export interface LabService {
 }
 
 export interface LabOrder {
+  doctor_membership_id?: string | null;
   id: string;
   lab_id: string;
   patient_id: string;
@@ -225,6 +231,7 @@ export interface LabOrder {
 }
 
 export interface LabPayment {
+  doctor_membership_id?: string | null;
   id: string;
   lab_id: string;
   lab_order_id: string | null;
@@ -251,6 +258,8 @@ export interface TreatmentPlan {
 }
 
 export interface TreatmentPlanItem {
+  doctor_membership_id?: string | null;
+  doctor_name?: string | null;
   id: string;
   plan_id: string;
   patient_id: string;
@@ -294,6 +303,7 @@ export interface SmsPackage {
 }
 
 export interface SmsCampaign {
+  doctor_membership_id?: string | null;
   id: string;
   title: string;
   message_body: string;
@@ -325,7 +335,7 @@ export interface SmsMessage {
  * Every table kept in the browser store, keyed by name, mapped to its row type.
  * Patients, appointments and services come from Dental-Api instead (`src/data/`).
  */
-export interface Tables {
+interface TableRows {
   clinic_settings: ClinicSettings;
   staff: Staff;
   treatments: Treatment;
@@ -346,6 +356,8 @@ export interface Tables {
   sms_campaigns: SmsCampaign;
   sms_messages: SmsMessage;
 }
+
+export type Tables = { [K in keyof TableRows]: TableRows[K] & { doctor_membership_id?: string | null; clinic_id?: string } };
 
 export type TableName = keyof Tables;
 

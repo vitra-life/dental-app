@@ -1,3 +1,4 @@
+import { useDoctorField } from '@/data/use-doctor-field';
 import { useState, useEffect, useCallback } from 'react';
 import { Image, Plus } from 'lucide-react';
 import { SectionHeader } from '@/components/ui/section-header';
@@ -12,7 +13,8 @@ import { usePermissions } from '@/data/session';
 import { CAN } from '@/lib/permissions';
 
 export function RvgManager({ patientId }: { patientId: string }) {
-  const { can } = usePermissions();
+  const doctor = useDoctorField('xray.upload');
+  const { can, canFor } = usePermissions();
   const [images, setImages] = useState<RvgImage[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
@@ -29,7 +31,7 @@ export function RvgManager({ patientId }: { patientId: string }) {
 
   function addImage() {
     if (!imageUrl) { showToast('آدرس تصویر را وارد کنید', 'error'); return; }
-    db.insert('rvg_images', {
+    db.insert('rvg_images', { doctor_membership_id: doctor.id,
       patient_id: patientId,
       image_url: imageUrl,
       description: imageDesc || null,
@@ -82,7 +84,7 @@ export function RvgManager({ patientId }: { patientId: string }) {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            {can(CAN.uploadXray) && (<button onClick={addImage} className="btn-primary">ثبت</button>)}
+            {can(CAN.uploadXray) && (<>{doctor.field}<button disabled={!doctor.valid} onClick={addImage} className="btn-primary">ثبت</button></>)}
             <button onClick={() => setShowAdd(false)} className="btn-secondary">انصراف</button>
           </div>
         </div>
@@ -102,7 +104,7 @@ export function RvgManager({ patientId }: { patientId: string }) {
                 {img.tooth_number && <p className="text-white/70 text-[11px]">دندان شماره {formatNumber(img.tooth_number)}</p>}
                 <div className="flex items-center gap-2 mt-2">
                   <a href={img.image_url} target="_blank" rel="noreferrer" className="px-2.5 py-1 bg-white/20 text-white text-xs rounded-lg hover:bg-white/30">مشاهده</a>
-                  {can(CAN.deleteXray) && (<button onClick={() => deleteImage(img.id)} className="px-2.5 py-1 bg-error-500/80 text-white text-xs rounded-lg hover:bg-error-500">حذف</button>)}
+                  {canFor(CAN.deleteXray,img.doctor_membership_id) && (<button onClick={() => deleteImage(img.id)} className="px-2.5 py-1 bg-error-500/80 text-white text-xs rounded-lg hover:bg-error-500">حذف</button>)}
                 </div>
               </div>
             </div>

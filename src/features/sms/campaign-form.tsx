@@ -1,3 +1,4 @@
+import { useDoctorField } from '@/data/use-doctor-field';
 import { useState } from 'react';
 import { AlertTriangle, Send } from 'lucide-react';
 import { ChoiceChips } from '@/components/ui/choice-chips';
@@ -21,12 +22,14 @@ const targetOptions: { value: Target; label: string }[] = [
 /** One SMS holds 70 Persian characters; longer texts are billed as several. */
 const SMS_LENGTH = 70;
 
-export function CampaignForm({ patients, remainingCredits, onClose, onSaved }: {
+export function CampaignForm({ patients: allPatients, remainingCredits, onClose, onSaved }: {
   patients: Patient[];
   remainingCredits: number;
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const doctor = useDoctorField('sms_campaign.create');
+  const patients = allPatients.filter(p => !doctor.id || p.doctor_membership_ids?.includes(doctor.id));
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
   const [target, setTarget] = useState<Target>('all');
@@ -51,6 +54,7 @@ export function CampaignForm({ patients, remainingCredits, onClose, onSaved }: {
   const totalNeeded = recipientCount * smsCount;
 
   function handleSend() {
+    if (!doctor.valid) return;
     if (!title.trim() || !message.trim()) { showToast('عنوان و متن پیام الزامی است', 'error'); return; }
     if (recipientCount === 0) { showToast('گیرنده‌ای انتخاب نشده است', 'error'); return; }
     if (totalNeeded > remainingCredits) { showToast(`موجودی کافی نیست. ${formatNumber(totalNeeded)} پیامک نیاز است`, 'error'); return; }
@@ -61,7 +65,7 @@ export function CampaignForm({ patients, remainingCredits, onClose, onSaved }: {
       ? patients.filter((p) => selectedIds.has(p.id))
       : targetPatients;
 
-    const campaign = db.insert('sms_campaigns', {
+    const campaign = db.insert('sms_campaigns', {doctor_membership_id:doctor.id,
       title: title.trim(),
       message_body: message.trim(),
       target_filter: { type: target },
@@ -73,7 +77,7 @@ export function CampaignForm({ patients, remainingCredits, onClose, onSaved }: {
     });
 
     const msgInserts = recipients.map((p) => ({
-      campaign_id: campaign.id,
+      campaign_id: campaign.id,doctor_membership_id:doctor.id,
       patient_id: p.id,
       phone_number: p.phone,
       message_body: message.trim(),
@@ -88,7 +92,7 @@ export function CampaignForm({ patients, remainingCredits, onClose, onSaved }: {
       sent_count: recipients.length,
       pending_count: 0,
       sent_at: new Date().toISOString(),
-    });
+    }, 'sms_campaign.create');
 
     const activePkg = db.orderBy(db.list('sms_packages', (p) => p.status === 'active'), 'created_at')[0];
     if (activePkg) {
@@ -108,7 +112,7 @@ export function CampaignForm({ patients, remainingCredits, onClose, onSaved }: {
 
   return (
     <Modal open onClose={onClose} title="کمپین پیامک جدید" size="lg">
-      <div className="space-y-4">
+      <div className="space-y-4">{doctor.field}
         <div>
           <label className="label-field">عنوان کمپین *</label>
           <input className="input-field" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="مثلا: یادآوری چکاپ دوره‌ای" />
@@ -170,7 +174,7 @@ export function CampaignForm({ patients, remainingCredits, onClose, onSaved }: {
         </div>
 
         <div className="flex items-center gap-2">
-          <button onClick={handleSend} disabled={sending || totalNeeded > remainingCredits} className="btn-primary flex-1">
+          <button onClick={handleSend} disabled={!doctor.valid || sending || totalNeeded > remainingCredits} className="btn-primary flex-1">
             <Send size={18} />
             {sending ? 'در حال ارسال...' : `ارسال به ${formatNumber(recipientCount)} نفر`}
           </button>

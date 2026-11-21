@@ -24,7 +24,7 @@ npm run dev
 Then open the address Vite prints (by default http://localhost:5173) and sign in with a mobile number and password. To get a first account, run this in Dental-Api; it prints a temporary password that must be changed at first sign-in:
 
 ```bash
-npm run clinic:create -- --clinic-id 00000000-0000-7000-8000-000000000001 --admin-mobile 09120000000 --admin-name "…"
+npm run clinic:create     # choose a new or existing clinic, then enter the admin details
 ```
 
 The API address comes from `.env.development`:
@@ -99,7 +99,7 @@ Files and folders under `src/` are kebab-case (`patient-form.tsx`); lint enforce
 ## How the data works
 
 - **Patients, appointments and services** are read and written through the hooks in `src/data/`, which call Dental-Api and cache the answers. Money is shown in Toman and stored by the API in Rial; `src/lib/api/mappers.ts` converts.
-- **Everything else** goes through `src/lib/store.ts`. It loads the sample data in `src/constants/seed/` on first run, then keeps every change in localStorage under the key `dentaclinic:data:v2`. Those sample rows refer to patients and services by ids that don't exist in the backend, so they show without a patient or service name.
+- **Everything else** goes through `src/lib/store.ts`. It loads the sample data in `src/constants/seed/` on first run, then keeps every change in localStorage under a clinic-specific `dentaclinic:data:v3:<clinic-id>` key. Those sample rows refer to patients and services by ids that don't exist in the backend, so they show without a patient or service name.
 - To discard local changes, open Settings → اطلاعات کلینیک and press "بازنشانی داده‌ها" (reset data). Patients, appointments and services are only what you add through the app; `npm run db:seed` never adds or removes them.
 - Dates are stored as Gregorian values (`YYYY-MM-DD`) and shown as Jalali dates. All conversion goes through `src/lib/date.ts`.
 
@@ -107,8 +107,7 @@ Files and folders under `src/` are kebab-case (`patient-form.tsx`); lint enforce
 
 - Users sign in with mobile and password. The access token lives in memory and the refresh token in localStorage (`vitra:refresh-token`); an expired access token is refreshed once and the request repeated.
 - A user in several clinics picks one after signing in and can switch from the user menu; switching clears the cached data.
-- After sign-in the user picks a clinic and a **workspace** (a position such as «دستیار پزشک: دکتر الف»); the top bar switches between them. A workspace decides what the user may do and whose data they see.
-- The menu, pages and buttons show only what the active workspace holds, one permission item per action (`appointment.create`, `appointment.cancel`, …), from `GET /auth/me`. The backend enforces the same codes.
+- In one clinic, the app opens directly. Each action combines the grants of all active assignments in that clinic. Menu visibility uses the permission codes and record actions use the per-doctor scopes from `GET /auth/me`.
 
 ## Things that are simulated
 

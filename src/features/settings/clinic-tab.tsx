@@ -5,10 +5,11 @@ import * as db from '@/lib/store';
 import { showToast } from '@/lib/toast';
 import type { ClinicSettings } from '@/lib/types';
 
-import { usePermissions } from '@/data/session';
+import { useActiveClinic, usePermissions } from '@/data/session';
 import { CAN } from '@/lib/permissions';
 
 export function ClinicTab() {
+  const admin = useActiveClinic()?.workspaces.some(w=>w.is_admin);
   const { can } = usePermissions();
   const [clinic, setClinic] = useState<ClinicSettings | null>(null);
   /** Kept apart from `clinic` so the field can be emptied while typing; empty saves as 0. */
@@ -78,7 +79,7 @@ export function ClinicTab() {
           <h2 className="text-sm font-semibold text-surface-700">داده‌های نمونه</h2>
           <p className="text-xs text-surface-400 mt-1">اطلاعات در همین مرورگر ذخیره می‌شود. بازنشانی، همه تغییرات را حذف و داده‌های نمونه را بازمی‌گرداند.</p>
         </div>
-        {can(CAN.updateClinicSettings) && (<button onClick={resetData} className="btn-danger shrink-0">
+        {admin && (<button onClick={resetData} className="btn-danger shrink-0">
           <RotateCcw size={16} />
           بازنشانی داده‌ها
         </button>)}

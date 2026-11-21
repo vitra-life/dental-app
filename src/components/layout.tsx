@@ -18,7 +18,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import logo from '@/assets/vitra-life-logo.svg';
-import { useActiveWorkspace, useLogout, useMe, usePermissions } from '@/data/session';
+import { useActiveClinic, useLogout, useMe, usePermissions } from '@/data/session';
 import { WorkspaceSwitcher } from './workspace-switcher';
 import { canOpen } from '@/lib/permissions';
 import type { PageKey } from '@/lib/types';
@@ -51,11 +51,11 @@ interface SidebarContentProps {
 /** The signed-in user's name, their position in the active workspace, and the active clinic. */
 function useSignedInUser() {
   const { data: me } = useMe();
-  const { clinic, workspace } = useActiveWorkspace();
+  const clinic = useActiveClinic();
   return {
     name: me?.user.full_name ?? '',
     initial: me?.user.full_name.trim().charAt(0) ?? '',
-    position: workspace?.label ?? '',
+    position: clinic?.workspaces.map(w=>w.label).join('، ') ?? '',
     clinicName: clinic?.clinic_name ?? 'سیستم مدیریت دندانپزشکی',
   };
 }

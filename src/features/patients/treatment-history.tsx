@@ -1,3 +1,4 @@
+import { useDoctorField } from '@/data/use-doctor-field';
 import { useState, useEffect, useCallback } from 'react';
 import { Plus } from 'lucide-react';
 import { SectionHeader } from '@/components/ui/section-header';
@@ -14,6 +15,7 @@ import { usePermissions } from '@/data/session';
 import { CAN } from '@/lib/permissions';
 
 export function TreatmentHistory({ patientId }: { patientId: string }) {
+  const doctor = useDoctorField('treatment.create');
   const { can } = usePermissions();
   const [treatmentRows, setTreatmentRows] = useState<Treatment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -36,7 +38,7 @@ export function TreatmentHistory({ patientId }: { patientId: string }) {
 
   function addTreatment() {
     const svc = services.find((s) => s.id === form.service_id);
-    db.insert('treatments', {
+    db.insert('treatments', { doctor_membership_id: doctor.id,
       patient_id: patientId,
       service_id: form.service_id || null,
       tooth_number: form.tooth_number,
@@ -98,7 +100,7 @@ export function TreatmentHistory({ patientId }: { patientId: string }) {
             <textarea className="input-field min-h-[60px] resize-none" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
           </div>
           <div className="flex items-center gap-2">
-            {can(CAN.createTreatment) && (<button onClick={addTreatment} className="btn-primary">ثبت درمان</button>)}
+            {can(CAN.createTreatment) && (<>{doctor.field}<button disabled={!doctor.valid} onClick={addTreatment} className="btn-primary">ثبت درمان</button></>)}
             <button onClick={() => setShowAdd(false)} className="btn-secondary">انصراف</button>
           </div>
         </div>

@@ -19,10 +19,10 @@ const byStart = (a: Appointment, b: Appointment) =>
   a.appointment_date.localeCompare(b.appointment_date) || a.start_time.localeCompare(b.start_time);
 
 /** Appointments in the shared window (or the given days, `YYYY-MM-DD`, `to` excluded), by date and time. */
-export function useAppointments(range = appointmentWindow()) {
+export function useAppointments(range = appointmentWindow(), enabled = true) {
   const { from, to } = range;
   return useQuery({
-    queryKey: keys.appointmentRange(from, to),
+    enabled, queryKey: keys.appointmentRange(from, to),
     queryFn: async () => {
       const query = { from: joinTimestamp(from, '00:00'), to: joinTimestamp(to, '00:00') };
       const rows = unwrap(await api.GET('/api/v1/appointments', { params: { query } }));

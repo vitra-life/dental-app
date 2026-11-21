@@ -54,7 +54,7 @@ function AssistantAvatar() {
 }
 
 export function AIAssistant({ onNavigate }: AIAssistantProps) {
-  const clinic = useClinicData();
+  const clinic = useClinicData('assistant.view');
   const data = clinic.data ? loadAssistantData(clinic.data) : null;
   const [messages, setMessages] = useState<Message[]>([{ id: 0, role: 'assistant', text: GREETING, suggestions: suggestions.slice(0, 4) }]);
   const [input, setInput] = useState('');

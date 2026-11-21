@@ -52,9 +52,10 @@ const member = {
 };
 const me = () => ({
   user: { id: 'user', full_name: 'سارا احمدی', mobile: '09120000000', must_change_password: false },
-  clinics: [{ clinic_id: 'clinic', clinic_name: 'کلینیک ویترا', membership_id: 'membership', staff_types: ['doctor'], workspaces }],
+  clinics: [{ clinic_id: 'clinic', clinic_name: 'کلینیک ویترا', membership_id: 'membership', staff_types: ['doctor'], workspaces }, ...(workspaces.length > 1 ? [{ clinic_id:'second', clinic_name:'کلینیک دوم', membership_id:'m2',staff_types:[],workspaces:[assistantWorkspace] }] : [])],
   active_workspace_id: activeWorkspace,
-  active_clinic_id: activeWorkspace ? 'clinic' : null,
+  active_clinic_id: activeWorkspace === assistantWorkspace.id ? 'second' : activeWorkspace ? 'clinic' : null,
+  permission_scopes: Object.fromEntries(granted.map(c => [c,null])),
   permissions: activeWorkspace ? granted : [],
 });
 
@@ -63,8 +64,8 @@ async function fakeApi(input: RequestInfo | URL): Promise<Response> {
   const request = input instanceof Request ? input : new Request(String(input));
   const { pathname } = new URL(request.url);
   const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
-  if (pathname === '/api/v1/auth/switch-workspace') {
-    activeWorkspace = ((await request.json()) as { workspace_id: string }).workspace_id;
+  if (pathname === '/api/v1/auth/switch-clinic') {
+    activeWorkspace = (await request.json()).clinic_id === 'second' ? assistantWorkspace.id : adminWorkspace.id;
     return json({ access_token: 'access-2', token_type: 'Bearer', expires_in: 900, me: me() });
   }
   if (pathname === '/api/v1/auth/me') return json(me());
@@ -164,7 +165,7 @@ describe('App', () => {
     workspaces = [adminWorkspace, assistantWorkspace];
     activeWorkspace = null;
     renderApp();
-    fireEvent.click(await screen.findByRole('button', { name: /دستیار پزشک: دکتر الف/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /کلینیک دوم/ }));
     expect(await pageTitle('داشبورد')).toBeTruthy();
     expect(activeWorkspace).toBe(assistantWorkspace.id);
   });
@@ -173,11 +174,11 @@ describe('App', () => {
     workspaces = [adminWorkspace, assistantWorkspace];
     renderApp();
     await pageTitle('داشبورد');
-    const switcher = screen.getByRole('button', { name: 'جایگاه کاری' });
-    expect(switcher.textContent).toContain('مدیر کلینیک');
+    const switcher = screen.getByRole('button', { name: 'انتخاب کلینیک' });
+    expect(switcher.textContent).toContain('کلینیک ویترا');
     fireEvent.click(switcher);
-    fireEvent.click(screen.getByRole('button', { name: 'دستیار پزشک: دکتر الف' }));
-    expect(await screen.findByText('دستیار پزشک: دکتر الف', { selector: 'button[aria-label] span' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'کلینیک دوم' }));
+    expect(await screen.findByText('کلینیک دوم', { selector: 'button[aria-label] span' })).toBeTruthy();
     expect(activeWorkspace).toBe(assistantWorkspace.id);
   });
 
