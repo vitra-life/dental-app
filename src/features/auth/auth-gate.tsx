@@ -1,3 +1,5 @@
+import { matchPath, Navigate, Outlet, useLocation } from 'react-router';
+import { authPaths } from '@/lib/routes';
 import { Skeleton } from '@/components/ui/skeleton';
 import { LoadError } from '@/components/ui/load-error';
 import { useMe, useSession } from '@/data/session';
@@ -60,11 +62,22 @@ function ClinicStore({ me, children }: { me: Me; children: React.ReactNode }) {
  * Shows the app only to a signed-in user with a permanent password and an
  * active workspace; otherwise the screen that gets them there.
  */
-export function AuthGate({ children }: { children: React.ReactNode }) {
+export function AuthGate() {
   const signedIn = useSession();
   const me = useMe();
 
-  if (!signedIn) return <LoginPage />;
+  const location = useLocation();
+  const onAuthPage = Object.values(authPaths).some(path => matchPath(path, location.pathname));
+  const savedPath = location.state?.returnTo;
+  const returnTo = onAuthPage
+    ? (typeof savedPath === 'string' && /^\/(?![/\\])/.test(savedPath) ? savedPath : '/')
+    : location.pathname + location.search + location.hash;
+
+  if (!signedIn) {
+    return matchPath(authPaths.login, location.pathname)
+      ? <LoginPage />
+      : <Navigate to={authPaths.login} state={{ returnTo }} replace />;
+  }
   if (me.isPending) {
     return (
       <div className="min-h-screen bg-surface-50 flex items-center justify-center p-4">
@@ -73,14 +86,23 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     );
   }
   if (me.error || !me.data) return <LoadError error={me.error} onRetry={() => me.refetch()} />;
-  if (me.data.user.must_change_password) return <ChangePasswordPage />;
-  if (!me.data.active_clinic_id) return <WorkspacePickerPage me={me.data} />;
+  if (me.data.user.must_change_password) {
+    return matchPath(authPaths.changePassword, location.pathname)
+      ? <ChangePasswordPage />
+      : <Navigate to={authPaths.changePassword} state={{ returnTo }} replace />;
+  }
+  if (!me.data.active_clinic_id) {
+    return matchPath(authPaths.selectClinic, location.pathname)
+      ? <WorkspacePickerPage me={me.data} />
+      : <Navigate to={authPaths.selectClinic} state={{ returnTo }} replace />;
+  }
+  if (onAuthPage) return <Navigate to={returnTo} replace />;
   return (
     <ClinicStore
       key={me.data.user.id + me.data.active_clinic_id + JSON.stringify(me.data.permission_scopes)}
       me={me.data}
     >
-      {children}
+      <Outlet />
     </ClinicStore>
   );
 }

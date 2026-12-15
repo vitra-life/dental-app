@@ -16,16 +16,9 @@ A screen never calls `fetch`, localStorage or the seed files directly.
 
 ## Navigation
 
-There is no router. `src/app.tsx` wraps everything in `AuthGate` (`src/features/auth/`), which shows the login, change-password or clinic picker until the user is signed in with an active clinic. Then it keeps the current page in state (`currentPage: PageKey`) and renders the matching page component inside `Layout`. Pages the active workspace can't open are left out of the menu; if the current one isn't granted, the first granted page shows instead.
+React Router maps URLs to screens in `src/app.tsx`, with `BrowserRouter` mounted in `src/main.tsx`. `AuthGate` routes users through login, password change, or clinic selection and then restores the requested URL. Protected pages that are not granted, the root URL, and unknown paths fall back to the first granted page.
 
-`Layout` is a full-height frame: a sidebar that can be collapsed to icons, a top bar, and a `<main>` area that scrolls and adds the page padding. The window itself never scrolls.
-
-Two callbacks are passed down to the pages that need them:
-
-- `onNavigate(page)` switches page.
-- `onOpenPatient(patientId)` switches to the patients page and opens that patient's record.
-
-The patient record is a full page: the patients page shows either the list or the record, with a breadcrumb back to the list.
+`Layout` is a full-height frame with a collapsible sidebar, a top bar, and a scrolling `<main>` that renders the route outlet. Patient records use `/patients/:patientId`; dialogs and tabs remain local to their page.
 
 ## Features
 
@@ -162,7 +155,7 @@ Do not use `new Date().toISOString().split('T')[0]` for "today". It returns the 
 
 1. Add its key to the `PageKey` union in `src/lib/types.ts`.
 2. Create `src/features/<name>/<name>-page.tsx`.
-3. Add a `case` for it in `src/app.tsx`.
+3. Register it in the enabled page order and route elements in `src/app.tsx`.
 4. Add a sidebar entry to `navItems` in `src/components/layout.tsx`.
 5. Add its `view` item to `PAGE_PERMISSION` in `src/lib/permissions.ts`, and an item to `CAN` for each of its actions (the codes must exist in the backend's permission catalogue).
 6. Add it to the list in `src/app.test.tsx`.

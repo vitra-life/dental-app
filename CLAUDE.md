@@ -39,17 +39,11 @@ Tests run in jsdom with the time zone pinned to Asia/Tehran (`vite.config.ts`). 
 
 ## Architecture
 
-**Navigation has no router.** `src/app.tsx` stores `currentPage: PageKey` in state and renders pages through a `switch`. To add a page:
-1. Add its key to the `PageKey` union in `src/lib/types.ts`.
-2. Create `src/features/<name>/<name>-page.tsx` and add a case in `app.tsx`.
-3. Add a nav entry in `navItems` in `src/components/layout.tsx`.
-4. Add it to the page list in `src/app.test.tsx`.
-
-Pages that link elsewhere receive `onNavigate(page)` and `onOpenPatient(id)`. `onOpenPatient` sets `selectedPatientId` and switches to `patients`; `onNavigate` clears it. Both bump a `visit` counter that keys the patients page, so opening it always starts fresh.
+**Navigation:** `src/main.tsx` mounts React Router; `src/app.tsx` declares routes and checks page permissions. To add a page, register its key and route in `src/app.tsx`, add a sidebar link and permission, and cover navigation in `src/app.test.tsx`. Use route helpers from `src/lib/routes.ts`; patient records use `/patients/:patientId`.
 
 **Shell:** `src/components/layout.tsx` is a full-height frame: a collapsible sidebar (the assistant is the highlighted entry under the menu), a top bar, and a `<main>` that scrolls. The window itself does not scroll, and `<main>` adds the page padding, so pages don't add their own.
 
-**Patient record:** a full page, not a dialog. `patients-page.tsx` renders either the list or `patient-detail.tsx` (breadcrumb, summary card, tabs).
+**Patient record:** a full page, not a dialog. `patients-page.tsx` defines the list and record route entries; `patient-detail.tsx` renders the record content.
 
 **Layers:** `features/` (screens) → `components/` (shared UI) and `data/` (API hooks) → `lib/` and `constants/` (plain TypeScript, no React). A feature folder owns one page: `<name>-page.tsx` loads data and holds state, dialogs and tabs sit beside it, and calculations go in `.ts` files with no JSX (`dashboard-stats.ts`, `ai-insights.ts`, `report-stats.ts`) so they can be tested alone. Features don't import from each other; shared code moves down a layer.
 

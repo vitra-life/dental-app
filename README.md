@@ -63,7 +63,7 @@ For another environment, copy `.env.example` to `.env.production.local` or set t
 
 ```
 src/
-├── main.tsx, app.tsx     entry point and page switching
+├── main.tsx, app.tsx     entry point and React Router routes
 ├── index.css             Tailwind theme and shared component classes
 ├── components/
 │   ├── layout.tsx        collapsible sidebar, top bar and the scrolling page area

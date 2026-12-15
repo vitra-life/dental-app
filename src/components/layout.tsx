@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { NavLink, Outlet, useLocation } from "react-router";
 import {
   LayoutDashboard,
   Users,
@@ -26,13 +27,8 @@ import {
 } from "@/data/session";
 import { WorkspaceSwitcher } from "./workspace-switcher";
 import { canOpen } from "@/lib/permissions";
+import { pagePath } from "@/lib/routes";
 import type { PageKey } from "@/lib/types";
-
-interface LayoutProps {
-  children: React.ReactNode;
-  currentPage: PageKey;
-  onNavigate: (page: PageKey) => void;
-}
 
 const navItems: { key: PageKey; label: string; icon: LucideIcon }[] = [
   { key: "dashboard", label: "داشبورد", icon: LayoutDashboard },
@@ -48,8 +44,6 @@ const navItems: { key: PageKey; label: string; icon: LucideIcon }[] = [
 const COLLAPSED_KEY = "dentaclinic:sidebar-collapsed";
 
 interface SidebarContentProps {
-  currentPage: PageKey;
-  onNavigate: (page: PageKey) => void;
   collapsed: boolean;
 }
 
@@ -116,59 +110,53 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
 }
 
 /** The menu, the assistant entry and the signed-in user: shared by the desktop sidebar and the mobile drawer. */
-function SidebarContent({
-  currentPage,
-  onNavigate,
-  collapsed,
-}: SidebarContentProps) {
-  const aiActive = currentPage === "ai";
+function SidebarContent({ collapsed }: SidebarContentProps) {
   const { can } = usePermissions();
   return (
     <>
       <nav className="flex-1 p-2 space-y-0.5 overflow-y-auto">
-        {navItems
-          .filter(({ key }) => canOpen(can, key))
-          .map(({ key, label, icon: Icon }) => {
-            const active = currentPage === key;
-            return (
-              <button
-                key={key}
-                onClick={() => onNavigate(key)}
-                title={collapsed ? label : undefined}
-                className={`nav-item w-full ${collapsed ? "justify-center" : ""} ${active ? "nav-item-active" : "nav-item-inactive"}`}
-              >
-                <Icon
-                  size={20}
-                  strokeWidth={1.8}
-                  className={`shrink-0 ${active ? "text-primary-600" : ""}`}
-                />
+        {navItems.filter(({ key }) => canOpen(can, key)).map(({ key, label, icon: Icon }) => (
+          <NavLink
+            key={key}
+            to={pagePath(key)}
+            title={collapsed ? label : undefined}
+            className={({ isActive }) => `nav-item w-full ${collapsed ? "justify-center" : ""} ${isActive ? "nav-item-active" : "nav-item-inactive"}`}
+          >
+            {({ isActive }) => (
+              <>
+                <Icon size={20} strokeWidth={1.8} className={`shrink-0 ${isActive ? "text-primary-600" : ""}`} />
                 {!collapsed && <span>{label}</span>}
-                {!collapsed && active && (
+                {!collapsed && isActive && (
                   <span className="mr-auto w-1.5 h-1.5 rounded-full bg-primary-500" />
                 )}
-              </button>
-            );
-          })}
+              </>
+            )}
+          </NavLink>
+        ))}
 
         {canOpen(can, "ai") && (
           <div className="pt-2 mt-1 border-t border-surface-100">
-            <button
-              onClick={() => onNavigate("ai")}
+            <NavLink
+              to={pagePath("ai")}
               title={collapsed ? "دستیار هوشمند" : undefined}
-              className={`nav-item w-full font-semibold bg-linear-to-l/srgb ${collapsed ? "justify-center" : ""} ${
-                aiActive
+              className={({ isActive }) => `nav-item w-full font-semibold bg-linear-to-l/srgb ${collapsed ? "justify-center" : ""} ${
+                isActive
                   ? "from-violet-500 to-primary-500 text-white shadow-md"
                   : "from-violet-50 to-primary-50 text-violet-700 hover:from-violet-100 hover:to-primary-100"
               }`}
             >
-              <Sparkles size={20} strokeWidth={1.8} className="shrink-0" />
-              {!collapsed && <span>دستیار هوشمند</span>}
-              {!collapsed && !aiActive && (
-                <span className="mr-auto text-xs bg-violet-100 text-violet-600 px-1.5 py-0.5 rounded-full font-medium">
-                  جدید
-                </span>
+              {({ isActive }) => (
+                <>
+                  <Sparkles size={20} strokeWidth={1.8} className="shrink-0" />
+                  {!collapsed && <span>دستیار هوشمند</span>}
+                  {!collapsed && !isActive && (
+                    <span className="mr-auto text-xs bg-violet-100 text-violet-600 px-1.5 py-0.5 rounded-full font-medium">
+                      جدید
+                    </span>
+                  )}
+                </>
               )}
-            </button>
+            </NavLink>
           </div>
         )}
       </nav>
@@ -186,7 +174,8 @@ function readCollapsed(): boolean {
   }
 }
 
-export function Layout({ children, currentPage, onNavigate }: LayoutProps) {
+export function Layout() {
+  const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const mainRef = useRef<HTMLElement>(null);
@@ -196,7 +185,7 @@ export function Layout({ children, currentPage, onNavigate }: LayoutProps) {
   useEffect(() => {
     setMobileOpen(false);
     mainRef.current?.scrollTo?.(0, 0);
-  }, [currentPage]);
+  }, [location.pathname]);
 
   const toggleCollapsed = () => {
     const next = !collapsed;
@@ -238,8 +227,6 @@ export function Layout({ children, currentPage, onNavigate }: LayoutProps) {
           </button>
         </div>
         <SidebarContent
-          currentPage={currentPage}
-          onNavigate={onNavigate}
           collapsed={collapsed}
         />
       </aside>
@@ -272,8 +259,6 @@ export function Layout({ children, currentPage, onNavigate }: LayoutProps) {
           </button>
         </div>
         <SidebarContent
-          currentPage={currentPage}
-          onNavigate={onNavigate}
           collapsed={false}
         />
       </aside>
@@ -298,8 +283,8 @@ export function Layout({ children, currentPage, onNavigate }: LayoutProps) {
           </div>
         </header>
         <main ref={mainRef} className="flex-1 overflow-y-auto">
-          <div key={currentPage} className="p-4 md:p-6 animate-fade-in">
-            {children}
+          <div key={location.pathname} className="p-4 md:p-6 animate-fade-in">
+            <Outlet />
           </div>
         </main>
       </div>

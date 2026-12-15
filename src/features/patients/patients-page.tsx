@@ -1,11 +1,12 @@
 import { useState } from "react";
+import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { AlertTriangle, Plus, Search, Users, X } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { ChoiceChips } from "@/components/ui/choice-chips";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { SkeletonList } from "@/components/ui/skeleton";
-import { useDeletePatient, usePatients } from "@/data/patients";
+import { useDeletePatient, usePatient, usePatients } from "@/data/patients";
 import { useCan, usePermissions } from "@/data/session";
 import { errorMessage } from "@/lib/api/errors";
 import { formatDate } from "@/lib/date";
@@ -13,15 +14,10 @@ import { formatCurrency, formatNumber, fullName } from "@/lib/format";
 import { patientBalances } from "@/lib/patient-balance";
 import { showToast } from "@/lib/toast";
 import { CAN } from "@/lib/permissions";
-import type { PageKey, Patient } from "@/lib/types";
+import { pagePath, patientPath } from "@/lib/routes";
+import type { Patient } from "@/lib/types";
 import { PatientDetail, type PatientTab } from "./patient-detail";
 import { PatientForm } from "./patient-form";
-
-interface PatientsProps {
-  /** A patient to open on arrival, set when another page links to a patient. */
-  selectedPatientId: string | null;
-  onNavigate: (page: PageKey) => void;
-}
 
 type BalanceFilter = "all" | "debt" | "credit";
 
@@ -31,7 +27,7 @@ const balanceFilters: { value: BalanceFilter; label: string }[] = [
   // { value: 'credit', label: 'بستانکار' },
 ];
 
-export function Patients({ selectedPatientId, onNavigate }: PatientsProps) {
+export function Patients() {
   const {
     data: patients = [],
     isPending: loading,
@@ -39,21 +35,11 @@ export function Patients({ selectedPatientId, onNavigate }: PatientsProps) {
     refetch,
   } = usePatients();
   const canCreate = useCan(CAN.createClient);
-  const { shares } = usePermissions();
-  const deletePatient = useDeletePatient();
   /** What each patient owes, from the invoices in the browser store (a cheap read, done every render). */
   const balances = patientBalances();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<BalanceFilter>("all");
   const [showForm, setShowForm] = useState(false);
-  const [editingPatient, setEditingPatient] = useState<Patient | null>(null);
-  const [detailId, setDetailId] = useState<string | null>(selectedPatientId);
-  const [activeTab, setActiveTab] = useState<PatientTab>("info");
-
-  const detailPatient = detailId
-    ? patients.find((p) => p.id === detailId)
-    : null;
-
   const balanceOf = (p: Patient) => balances.get(p.id) ?? 0;
   const filtered = patients.filter((p) => {
     if (filter === "debt" && balanceOf(p) <= 0) return false;
@@ -69,72 +55,6 @@ export function Patients({ selectedPatientId, onNavigate }: PatientsProps) {
     );
   });
 
-  async function removePatient(patient: Patient) {
-    if (
-      !window.confirm(
-        `${fullName(patient)} حذف شود؟ نوبت‌های آینده‌اش لغو می‌شود.`,
-      )
-    )
-      return;
-    try {
-      await deletePatient.mutateAsync(patient.id);
-      setDetailId(null);
-      showToast("بیمار حذف شد");
-    } catch (error) {
-      showToast(errorMessage(error), "error");
-    }
-  }
-
-  function openNewForm() {
-    setEditingPatient(null);
-    setShowForm(true);
-  }
-
-  const form = showForm && (
-    <PatientForm
-      patient={editingPatient}
-      onClose={() => setShowForm(false)}
-      onSaved={() => setShowForm(false)}
-    />
-  );
-
-  if (detailPatient) {
-    return (
-      <>
-        <PatientDetail
-          patient={detailPatient}
-          activeTab={activeTab}
-          onTabChange={setActiveTab}
-          onBack={() => {
-            setDetailId(null);
-            setActiveTab("info");
-          }}
-          onEdit={
-            shares(
-              [CAN.viewClients, CAN.updateClient],
-              detailPatient.doctor_membership_ids ?? [],
-            )
-              ? () => {
-                  setEditingPatient(detailPatient);
-                  setShowForm(true);
-                }
-              : undefined
-          }
-          onDelete={
-            shares(
-              [CAN.viewClients, CAN.deleteClient],
-              detailPatient.doctor_membership_ids ?? [],
-            )
-              ? () => removePatient(detailPatient)
-              : undefined
-          }
-          onNavigate={onNavigate}
-        />
-        {form}
-      </>
-    );
-  }
-
   return (
     <div className="space-y-5">
       <PageHeader
@@ -142,7 +62,7 @@ export function Patients({ selectedPatientId, onNavigate }: PatientsProps) {
         subtitle={<>{formatNumber(patients.length)} بیمار ثبت‌شده</>}
       >
         {canCreate && (
-          <button onClick={openNewForm} className="btn-primary">
+          <button onClick={() => setShowForm(true)} className="btn-primary">
             <Plus size={16} />
             بیمار جدید
           </button>
@@ -206,7 +126,7 @@ export function Patients({ selectedPatientId, onNavigate }: PatientsProps) {
           }
           action={
             canCreate && (
-              <button onClick={openNewForm} className="btn-primary">
+              <button onClick={() => setShowForm(true)} className="btn-primary">
                 <Plus size={16} />
                 بیمار جدید
               </button>
@@ -218,10 +138,10 @@ export function Patients({ selectedPatientId, onNavigate }: PatientsProps) {
           {filtered.map((patient) => {
             const balance = balanceOf(patient);
             return (
-              <div
+              <Link
                 key={patient.id}
-                className="card card-hover p-4 cursor-pointer"
-                onClick={() => setDetailId(patient.id)}
+                className="card card-hover block p-4"
+                to={patientPath(patient.id)}
               >
                 <div className="flex items-start gap-3">
                   <Avatar className="w-10 h-10 rounded-full text-base shrink-0">
@@ -275,12 +195,72 @@ export function Patients({ selectedPatientId, onNavigate }: PatientsProps) {
                     <span>{formatDate(patient.last_visit)}</span>
                   </div>
                 )}
-              </div>
+              </Link>
             );
           })}
         </div>
       )}
-      {form}
+      {showForm && (
+        <PatientForm patient={null} onClose={() => setShowForm(false)} onSaved={() => setShowForm(false)} />
+      )}
     </div>
+  );
+}
+
+export function PatientRecord() {
+  const { patientId } = useParams();
+  return patientId ? <PatientRecordScreen key={patientId} id={patientId} /> : <Navigate to={pagePath("patients")} replace />;
+}
+
+function PatientRecordScreen({ id }: { id: string }) {
+  const navigate = useNavigate();
+  const { data: patient, isPending, error, refetch } = usePatient(id);
+  const { shares } = usePermissions();
+  const deletePatient = useDeletePatient();
+  const [activeTab, setActiveTab] = useState<PatientTab>("info");
+  const [editing, setEditing] = useState(false);
+
+  if (isPending) return <SkeletonList count={3} className="h-24" />;
+  if (!patient || error) {
+    return (
+      <EmptyState
+        icon={Users}
+        title="پرونده بیمار در دسترس نیست"
+        description={errorMessage(error)}
+        action={
+          <div className="flex items-center justify-center gap-2">
+            <Link to={pagePath("patients")} className="btn-secondary">بازگشت به بیماران</Link>
+            <button type="button" className="btn-secondary" onClick={() => void refetch()}>تلاش دوباره</button>
+          </div>
+        }
+      />
+    );
+  }
+
+  const doctorIds = patient.doctor_membership_ids ?? [];
+  async function removePatient(record: Patient) {
+    if (!window.confirm(`${fullName(record)} حذف شود؟ نوبت‌های آینده‌اش لغو می‌شود.`)) return;
+    try {
+      await deletePatient.mutateAsync(record.id);
+      navigate(pagePath("patients"), { replace: true });
+      showToast("بیمار حذف شد");
+    } catch (error) {
+      showToast(errorMessage(error), "error");
+    }
+  }
+
+  return (
+    <>
+      <PatientDetail
+        patient={patient}
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        onEdit={shares([CAN.viewClients, CAN.updateClient], doctorIds) ? () => setEditing(true) : undefined}
+        onDelete={shares([CAN.viewClients, CAN.deleteClient], doctorIds) ? () => removePatient(patient) : undefined}
+      />
+      {editing && (
+        <PatientForm patient={patient} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} />
+      )}
+    </>
   );
 }

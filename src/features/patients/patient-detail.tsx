@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { ChevronLeft, ChevronRight, Edit3, Trash2 } from 'lucide-react';
 import { Avatar } from '@/components/ui/avatar';
 import { Tabs, type TabItem } from '@/components/ui/tabs';
@@ -8,7 +9,8 @@ import { CAN } from '@/lib/permissions';
 import { formatCurrency, formatNumber, fullName } from '@/lib/format';
 import { patientBalance } from '@/lib/patient-balance';
 import * as db from '@/lib/store';
-import type { PageKey, Patient } from '@/lib/types';
+import { pagePath } from '@/lib/routes';
+import type { Patient } from '@/lib/types';
 import { DentalChart } from './dental-chart';
 import { PatientHistoryTab } from './patient-history-tab';
 import { PatientInfoTab } from './patient-info-tab';
@@ -21,17 +23,14 @@ interface PatientDetailProps {
   patient: Patient;
   activeTab: PatientTab;
   onTabChange: (tab: PatientTab) => void;
-  /** Returns to the patient list. */
-  onBack: () => void;
   /** Opens the edit form; absent when the user can't edit clients. */
   onEdit?: () => void;
   /** Deletes the patient; absent when the user can't delete clients. */
   onDelete?: () => void;
-  onNavigate: (page: PageKey) => void;
 }
 
 /** The patient record page: a breadcrumb, a summary card and one tab per part of the record. */
-export function PatientDetail({ patient, activeTab, onTabChange, onBack, onEdit, onDelete, onNavigate }: PatientDetailProps) {
+export function PatientDetail({ patient, activeTab, onTabChange, onEdit, onDelete }: PatientDetailProps) {
   const { can, shares } = usePermissions();
   // Counted once per visit to the record; the plan tab reloads its own list.
   const [planCount] = useState(() => db.list('treatment_plans', (p) => p.patient_id === patient.id).length);
@@ -51,10 +50,10 @@ export function PatientDetail({ patient, activeTab, onTabChange, onBack, onEdit,
   return (
     <div className="space-y-5">
       <div className="flex items-center gap-2">
-        <button onClick={onBack} title="بازگشت" className="p-1.5 rounded-lg hover:bg-surface-100 text-surface-500 transition-colors">
+        <Link to={pagePath('patients')} aria-label="بازگشت" title="بازگشت" className="p-1.5 rounded-lg hover:bg-surface-100 text-surface-500 transition-colors">
           <ChevronRight size={20} />
-        </button>
-        <button onClick={onBack} className="text-sm text-surface-500 hover:text-surface-700">بیماران</button>
+        </Link>
+        <Link to={pagePath('patients')} className="text-sm text-surface-500 hover:text-surface-700">بیماران</Link>
         <ChevronLeft size={16} className="text-surface-300" />
         <span className="text-sm font-medium text-surface-700">{fullName(patient)}</span>
       </div>
@@ -73,10 +72,10 @@ export function PatientDetail({ patient, activeTab, onTabChange, onBack, onEdit,
               </div>
               <div className="flex gap-2 flex-wrap">
                 {can(CAN.bookAppointment) && (
-                  <button onClick={() => onNavigate('appointments')} className="btn-primary text-xs px-3 py-1.5">رزرو نوبت</button>
+                  <Link to={pagePath('appointments')} className="btn-primary text-xs px-3 py-1.5">رزرو نوبت</Link>
                 )}
                 {can(CAN.createInvoice) && (
-                  <button onClick={() => onNavigate('billing')} className="btn-secondary text-xs px-3 py-1.5">صدور فاکتور</button>
+                  <Link to={pagePath('billing')} className="btn-secondary text-xs px-3 py-1.5">صدور فاکتور</Link>
                 )}
                 {onEdit && (
                   <button onClick={onEdit} className="btn-secondary text-xs px-3 py-1.5">

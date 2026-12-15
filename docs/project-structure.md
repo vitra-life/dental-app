@@ -38,7 +38,7 @@ Not in git: `node_modules/` (installed packages) and `dist/` (the production bui
 ```
 src/
 ├── main.tsx                mounts the app
-├── app.tsx                 holds the current page and renders it
+├── app.tsx                 declares page routes and permission guards
 ├── app.test.tsx            smoke test: opens every page from the sidebar
 ├── index.css               Tailwind theme (colours, shadows, radii, animations) and shared classes
 ├── assets/                 images: `vitra-life-logo.svg`, the logo and favicon
@@ -99,7 +99,7 @@ components/
 
 ### `src/features/`
 
-Each folder is one page. The `*-page.tsx` file is the entry point that `app.tsx` renders.
+Each folder owns a feature. Its `*-page.tsx` file is the usual route entry point.
 
 ```
 features/
@@ -207,6 +207,7 @@ constants/
 lib/
 ├── env.ts                  reads `VITE_API_BASE_URL`; fails at startup if it is missing
 ├── permissions.ts          the permission codes the app checks: `CAN` for every action, `canOpen()` for pages
+├── routes.ts              auth paths and page URL builders
 ├── permission-list.ts      the permissions checklist's rules: per group, only what you hold, catalogue order
 ├── permission-list.test.ts
 ├── auth/

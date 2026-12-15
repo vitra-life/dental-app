@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { BrowserRouter } from 'react-router';
 import { QueryClientProvider } from '@tanstack/react-query';
 import App from './app';
 import { apt, pat, svc } from './constants/seed/ids';
@@ -68,9 +69,13 @@ async function fakeApi(input: RequestInfo | URL): Promise<Response> {
     activeWorkspace = (await request.json()).clinic_id === 'second' ? assistantWorkspace.id : adminWorkspace.id;
     return json({ access_token: 'access-2', token_type: 'Bearer', expires_in: 900, me: me() });
   }
+  if (pathname === '/api/v1/auth/login') {
+    return json({ access_token: 'access-2', refresh_token: 'refresh-2', token_type: 'Bearer', expires_in: 900, me: me() });
+  }
   if (pathname === '/api/v1/auth/me') return json(me());
   if (pathname === '/api/v1/doctors') return json([{ membership_id: 'membership', full_name: 'دکتر سارا احمدی', specialty: null }]);
   if (pathname === '/api/v1/clients') return json({ items: [client], total: 1, page: 1, page_size: 100 });
+  if (pathname === `/api/v1/clients/${client.id}`) return json(client);
   if (pathname === '/api/v1/services') return json([service]);
   if (pathname === '/api/v1/appointments') return json([appointment()]);
   if (pathname === '/api/v1/staff') return json([member]);
@@ -81,12 +86,14 @@ async function fakeApi(input: RequestInfo | URL): Promise<Response> {
   return new Response(null, { status: 404 });
 }
 
-const renderApp = () =>
-  render(
+const renderApp = (path = '/') => {
+  window.history.replaceState(null, '', path);
+  return render(
     <QueryClientProvider client={createQueryClient()}>
-      <App />
+      <BrowserRouter><App /></BrowserRouter>
     </QueryClientProvider>,
   );
+};
 
 // The sidebar entry (matched from its start: the assistant's also carries a badge) and the page title it opens.
 const pages = [
@@ -94,7 +101,6 @@ const pages = [
   { nav: 'بیماران', title: 'بیماران' },
   { nav: 'نوبت‌دهی', title: 'نوبت‌دهی' },
   { nav: 'صورتحساب', title: 'صورتحساب' },
-  { nav: 'لابراتوار', title: 'لابراتوار' },
   { nav: 'گزارش‌ها', title: 'گزارش‌ها' },
   { nav: 'دستیار هوشمند', title: 'دستیار هوشمند' },
   { nav: 'پنل پیامک', title: 'پنل پیامک' },
@@ -102,7 +108,7 @@ const pages = [
 ];
 
 // The sidebar is rendered twice (desktop and mobile); either copy navigates.
-const openFromSidebar = (nav: string) => fireEvent.click(screen.getAllByRole('button', { name: new RegExp(`^${nav}`) })[0]);
+const openFromSidebar = (nav: string) => fireEvent.click(screen.getAllByRole('link', { name: new RegExp(`^${nav}`) })[0]);
 // Pages show a skeleton until their data arrives, so the title is awaited.
 const pageTitle = (name: string) => screen.findByRole('heading', { level: 1, name });
 
@@ -129,18 +135,26 @@ describe('App', () => {
     expect(await pageTitle(title)).toBeTruthy();
   });
 
-  it('asks a signed-out user to log in', async () => {
+  it('returns a signed-out user to the requested record after login', async () => {
     clearSession();
-    renderApp();
-    expect(await screen.findByRole('button', { name: 'ورود' })).toBeTruthy();
+    const record = `/patients/${client.id}`;
+    renderApp(record);
+    const submit = await screen.findByRole('button', { name: 'ورود' });
+    expect(window.location.pathname).toBe('/login');
+    fireEvent.change(screen.getByLabelText('شماره موبایل'), { target: { value: '09120000000' } });
+    fireEvent.change(screen.getByLabelText('رمز عبور'), { target: { value: 'test-password' } });
+    fireEvent.click(submit);
+    expect(await pageTitle('علیرضا کاظمی')).toBeTruthy();
+    expect(window.location.pathname).toBe(record);
   });
 
   it('shows only the pages and actions the workspace grants', async () => {
     granted = ['dashboard.view', 'client.view'];
-    renderApp();
+    renderApp('/settings');
     await pageTitle('داشبورد');
-    expect(screen.queryAllByRole('button', { name: /^تنظیمات/ })).toHaveLength(0);
-    expect(screen.queryAllByRole('button', { name: /^نوبت‌دهی/ })).toHaveLength(0);
+    expect(window.location.pathname).toBe('/dashboard');
+    expect(screen.queryAllByRole('link', { name: /^تنظیمات/ })).toHaveLength(0);
+    expect(screen.queryAllByRole('link', { name: /^نوبت‌دهی/ })).toHaveLength(0);
 
     openFromSidebar('بیماران');
     expect(await pageTitle('بیماران')).toBeTruthy();
@@ -164,9 +178,12 @@ describe('App', () => {
   it('asks which workspace to work in, then opens it', async () => {
     workspaces = [adminWorkspace, assistantWorkspace];
     activeWorkspace = null;
-    renderApp();
-    fireEvent.click(await screen.findByRole('button', { name: /کلینیک دوم/ }));
-    expect(await pageTitle('داشبورد')).toBeTruthy();
+    renderApp('/patients');
+    const clinic = await screen.findByRole('button', { name: /کلینیک دوم/ });
+    expect(window.location.pathname).toBe('/select-clinic');
+    fireEvent.click(clinic);
+    expect(await pageTitle('بیماران')).toBeTruthy();
+    expect(window.location.pathname).toBe('/patients');
     expect(activeWorkspace).toBe(assistantWorkspace.id);
   });
 
@@ -193,6 +210,31 @@ describe('App', () => {
     expect(await pageTitle('بیماران')).toBeTruthy();
   });
 
+  it('opens a bookmarked patient record and follows browser back and forward', async () => {
+    const record = `/patients/${client.id}`;
+    renderApp(record);
+    expect(await pageTitle('علیرضا کاظمی')).toBeTruthy();
+    expect(window.location.pathname).toBe(record);
+
+    openFromSidebar('نوبت‌دهی');
+    expect(await pageTitle('نوبت‌دهی')).toBeTruthy();
+    expect(window.location.pathname).toBe('/appointments');
+
+    window.history.back();
+    expect(await pageTitle('علیرضا کاظمی')).toBeTruthy();
+    expect(window.location.pathname).toBe(record);
+
+    window.history.forward();
+    expect(await pageTitle('نوبت‌دهی')).toBeTruthy();
+    expect(window.location.pathname).toBe('/appointments');
+  });
+
+  it('falls back from unknown or disabled routes', async () => {
+    renderApp('/lab');
+    expect(await pageTitle('داشبورد')).toBeTruthy();
+    expect(window.location.pathname).toBe('/dashboard');
+  });
+
   it('opens a patient record from the patient list and goes back by the breadcrumb', async () => {
     renderApp();
     await pageTitle('داشبورد');
@@ -200,7 +242,7 @@ describe('App', () => {
     fireEvent.click(await screen.findByText('علیرضا کاظمی'));
     expect(await pageTitle('علیرضا کاظمی')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'بازگشت' }));
+    fireEvent.click(screen.getByRole('link', { name: 'بازگشت' }));
     expect(await pageTitle('بیماران')).toBeTruthy();
   });
 
