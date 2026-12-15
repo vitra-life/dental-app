@@ -4,6 +4,7 @@ import { JalaliDateInput } from '@/components/ui/jalali-date-input';
 import { Modal } from '@/components/ui/modal';
 import { APPOINTMENT_DURATIONS, DEFAULT_APPOINTMENT_DURATION } from '@/constants/schedule';
 import { useCreateAppointment } from '@/data/appointments';
+import { useBookingPatients } from '@/data/patients';
 import { useDoctors } from '@/data/doctors';
 import { useMe, usePermissions } from '@/data/session';
 import { errorMessage, errorReason } from '@/lib/api/errors';
@@ -30,6 +31,7 @@ interface AppointmentFormProps {
  */
 export function AppointmentForm({ date, startTime, patients, services, onClose, onSaved }: AppointmentFormProps) {
   const createAppointment = useCreateAppointment();
+  const { data: patientOptions = [], isPending: loadingPatients, isError: patientError, refetch } = useBookingPatients();
   const { canFor, shares } = usePermissions();
   const doctors = (useDoctors().data ?? []).filter(d => canFor('appointment.create', d.membership_id));
   const { data: me } = useMe();
@@ -45,10 +47,11 @@ export function AppointmentForm({ date, startTime, patients, services, onClose, 
     notes: '',
   });
 
-  /** The patient's active plans that still have something to book. */
+  const chartPatient = patients.find(p => p.id === form.patient_id);
+  /** Only look up plans for patients whose chart is already visible. */
   const plans = useMemo(
-    () => (form.patient_id ? activePlans(form.patient_id, services).map((plan) => ({ plan, items: bookableItems(plan).filter(i => i.doctor_membership_id ? canFor("treatment_plan.update", i.doctor_membership_id) && canFor("appointment.create", i.doctor_membership_id) : shares(["client.view","treatment_plan.update"],patients.find(p=>p.id===form.patient_id)?.doctor_membership_ids ?? [])) })).filter((p) => p.items.length > 0) : []),
-    [form.patient_id, services, canFor, shares, patients],
+    () => (chartPatient ? activePlans(chartPatient.id, services).map((plan) => ({ plan, items: bookableItems(plan).filter(i => i.doctor_membership_id ? canFor("treatment_plan.update", i.doctor_membership_id) && canFor("appointment.create", i.doctor_membership_id) : shares(["client.view","treatment_plan.update"], chartPatient.doctor_membership_ids ?? [])) })).filter((p) => p.items.length > 0) : []),
+    [chartPatient, services, canFor, shares],
   );
 
   /** Fills the service and its length from the chosen plan item. */
@@ -117,11 +120,14 @@ export function AppointmentForm({ date, startTime, patients, services, onClose, 
     <Modal open onClose={onClose} title="ثبت نوبت جدید" size="md">
       <div className="space-y-4">
         <div>
-          <label className="label-field">بیمار *</label>
-          <select className="input-field" value={form.patient_id} onChange={(e) => setForm({ ...form, patient_id: e.target.value, plan_item_id: '' })}>
-            <option value="">-- انتخاب بیمار --</option>
-            {patients.map((p) => <option key={p.id} value={p.id}>{p.first_name} {p.last_name} - {p.phone}</option>)}
+          <label className="label-field" htmlFor="appointment-patient">بیمار *</label>
+          <select id="appointment-patient" className="input-field" disabled={loadingPatients || patientError} value={form.patient_id} onChange={(e) => setForm({ ...form, patient_id: e.target.value, plan_item_id: '' })}>
+            <option value="">
+              {loadingPatients ? 'در حال بارگذاری بیماران…' : patientError ? 'بیماران بارگذاری نشدند' : '-- انتخاب بیمار --'}
+            </option>
+            {patientOptions.map((p) => <option key={p.id} value={p.id}>{p.first_name} {p.last_name} - {p.phone}</option>)}
           </select>
+          {patientError && <button type="button" className="btn-secondary mt-2" onClick={() => void refetch()}>تلاش دوباره</button>}
         </div>
         {plans.length > 0 && (
           <div className="bg-primary-50 border border-primary-200 rounded-xl p-3">
@@ -183,7 +189,7 @@ export function AppointmentForm({ date, startTime, patients, services, onClose, 
           <textarea className="input-field min-h-[80px] resize-none" placeholder="توضیحات اضافی..." value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
         </div>
         <div className="flex items-center gap-3 pt-1">
-          <button onClick={save} disabled={createAppointment.isPending} className="btn-primary flex-1 py-2.5">{createAppointment.isPending ? 'در حال ثبت...' : 'ثبت نوبت'}</button>
+          <button onClick={save} disabled={createAppointment.isPending || loadingPatients || patientError} className="btn-primary flex-1 py-2.5">{createAppointment.isPending ? 'در حال ثبت...' : 'ثبت نوبت'}</button>
           <button onClick={onClose} className="btn-secondary flex-1 py-2.5">انصراف</button>
         </div>
       </div>

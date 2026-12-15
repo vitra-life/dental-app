@@ -458,6 +458,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/clients/booking-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Patient names and phone numbers for the appointment picker, not charts. */
+        get: operations["ClientsController_listBookingOptions_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clients/{id}": {
         parameters: {
             query?: never;
@@ -926,6 +943,18 @@ export interface components {
             page: number;
             page_size: number;
         };
+        BookingClientDto: {
+            id: string;
+            first_name: string;
+            last_name: string;
+            phone: string;
+        };
+        BookingClientPageDto: {
+            items: components["schemas"]["BookingClientDto"][];
+            total: number;
+            page: number;
+            page_size: number;
+        };
         CreateClientDto: {
             /**
              * @description Mobile number, unique within the clinic.
@@ -945,7 +974,6 @@ export interface components {
             blood_type?: "A+" | "A-" | "B+" | "B-" | "AB+" | "AB-" | "O+" | "O-" | null;
             /** @example 09121234567 */
             emergency_phone?: string | null;
-            registration_doctor_id?: string;
             first_name: string;
             last_name: string;
             /** Format: email */
@@ -2882,6 +2910,55 @@ export interface operations {
                 };
             };
             /** @description The clinic already has a client with this phone number */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ClientsController_listBookingOptions_v1: {
+        parameters: {
+            query: {
+                page: number;
+                page_size: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingClientPageDto"];
+                };
+            };
+            /** @description Not signed in, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The workspace is not yours or inactive, or lacks the permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description No workspace chosen yet */
             409: {
                 headers: {
                     [name: string]: unknown;

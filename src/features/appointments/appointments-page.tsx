@@ -47,9 +47,9 @@ function summarizeDays(appointments: Appointment[], hours: WorkingHours | null):
 
 export function Appointments({ onOpenPatient }: AppointmentsProps) {
   /** Appointments in the shared window, by date then start time, with patient and service attached. */
-  const {canFor} = usePermissions();
+  const {can, canFor} = usePermissions();
   const { data: appointments = [], isPending: loading } = useAppointments();
-  const { data: allPatients = [] } = usePatients();
+  const { data: allPatients = [] } = usePatients(can('client.view'));
   const { data: allServices = [] } = useServices();
   const setStatus = useSetAppointmentStatus();
   const deleteAppointment = useDeleteAppointment();
@@ -162,7 +162,7 @@ export function Appointments({ onOpenPatient }: AppointmentsProps) {
         <AppointmentForm
           date={booking.date}
           startTime={booking.startTime}
-          patients={patients}
+          patients={can('client.view') ? patients : []}
           services={services}
           onClose={() => setBooking(null)}
           onSaved={() => { setBooking(null); loadLocal(); }}

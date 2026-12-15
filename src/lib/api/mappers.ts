@@ -16,7 +16,7 @@ export const toRial = (toman: number) => Math.round(toman * 10);
 // ── Patients (API: clients) ─────────────────────────────────────────────
 
 /** The editable fields of a patient, as the patient form holds them. */
-export type PatientInput = Omit<Patient, 'id' | 'created_at' | 'appointment_count' | 'last_visit' | 'doctor_membership_ids'> & { registration_doctor_id?: string };
+export type PatientInput = Omit<Patient, 'id' | 'created_at' | 'appointment_count' | 'last_visit' | 'doctor_membership_ids'>;
 
 export function toPatient(dto: Schemas['ClientDto']): Patient {
   return {

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
+import type { components } from '@/lib/api/schema';
 import { unwrap } from '@/lib/api/errors';
 import { toClientBody, toPatient, type PatientInput } from '@/lib/api/mappers';
 import type { Patient } from '@/lib/types';
@@ -19,6 +20,23 @@ async function fetchAllPatients(): Promise<Patient[]> {
 
 export function usePatients(enabled = true) {
   return useQuery({ enabled, queryKey: keys.patients, queryFn: fetchAllPatients });
+}
+
+/** The booking picker uses contact details, independently of chart permissions. */
+export function useBookingPatients() {
+  return useQuery({
+    queryKey: keys.bookingPatients,
+    queryFn: async () => {
+      const patients: components['schemas']['BookingClientDto'][] = [];
+      for (let page = 1; ; page++) {
+        const result = unwrap(await api.GET('/api/v1/clients/booking-options', {
+          params: { query: { page, page_size: PAGE_SIZE } },
+        }));
+        patients.push(...result.items);
+        if (result.items.length < PAGE_SIZE || patients.length >= result.total) return patients;
+      }
+    },
+  });
 }
 
 export function usePatient(id: string) {

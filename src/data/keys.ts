@@ -1,6 +1,7 @@
 /** Query keys. A mutation invalidates a prefix, e.g. `['appointments']` refreshes every appointment query. */
 export const keys = {
   patients: ['clients'] as const,
+  bookingPatients: ['clients', 'booking-options'] as const,
   patient: (id: string) => ['clients', id] as const,
   appointments: ['appointments'] as const,
   appointmentRange: (from: string, to: string) => ['appointments', 'range', from, to] as const,
