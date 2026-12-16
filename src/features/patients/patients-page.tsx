@@ -1,6 +1,7 @@
 import { useState } from "react";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
-import { AlertTriangle, Plus, Search, Users, X } from "lucide-react";
+import { Plus, Search, Users, X } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { ChoiceChips } from "@/components/ui/choice-chips";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -163,17 +164,6 @@ export function Patients() {
                       <span className="text-xs text-surface-500">
                         {formatNumber(patient.appointment_count)} نوبت
                       </span>
-                      {patient.insurance_company && (
-                        <span className="text-xs bg-secondary-50 text-secondary-600 px-1.5 py-0.5 rounded-sm">
-                          {patient.insurance_company}
-                        </span>
-                      )}
-                      {patient.allergies && (
-                        <span className="inline-flex items-center gap-1 text-xs bg-error-50 text-error-500 px-1.5 py-0.5 rounded-sm">
-                          <AlertTriangle size={11} />
-                          آلرژی
-                        </span>
-                      )}
                     </div>
                   </div>
                 </div>
@@ -219,6 +209,7 @@ function PatientRecordScreen({ id }: { id: string }) {
   const deletePatient = useDeletePatient();
   const [activeTab, setActiveTab] = useState<PatientTab>("info");
   const [editing, setEditing] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   if (isPending) return <SkeletonList count={3} className="h-24" />;
   if (!patient || error) {
@@ -239,7 +230,6 @@ function PatientRecordScreen({ id }: { id: string }) {
 
   const doctorIds = patient.doctor_membership_ids ?? [];
   async function removePatient(record: Patient) {
-    if (!window.confirm(`${fullName(record)} حذف شود؟ نوبت‌های آینده‌اش لغو می‌شود.`)) return;
     try {
       await deletePatient.mutateAsync(record.id);
       navigate(pagePath("patients"), { replace: true });
@@ -256,8 +246,17 @@ function PatientRecordScreen({ id }: { id: string }) {
         activeTab={activeTab}
         onTabChange={setActiveTab}
         onEdit={shares([CAN.viewClients, CAN.updateClient], doctorIds) ? () => setEditing(true) : undefined}
-        onDelete={shares([CAN.viewClients, CAN.deleteClient], doctorIds) ? () => removePatient(patient) : undefined}
+        onDelete={shares([CAN.viewClients, CAN.deleteClient], doctorIds) ? () => { if (!deletePatient.isPending) setConfirmingDelete(true); } : undefined}
       />
+      {confirmingDelete && (
+        <ConfirmModal
+          title="حذف بیمار"
+          description={`پرونده «${fullName(patient)}» حذف می‌شود و نوبت‌های آینده این بیمار لغو می‌شوند.`}
+          confirmLabel="حذف بیمار"
+          onClose={() => setConfirmingDelete(false)}
+          onConfirm={() => removePatient(patient)}
+        />
+      )}
       {editing && (
         <PatientForm patient={patient} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} />
       )}

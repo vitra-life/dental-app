@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { BrowserRouter } from 'react-router';
 import { QueryClientProvider } from '@tanstack/react-query';
 import App from './app';
@@ -14,8 +14,7 @@ import * as db from './lib/store';
 const stamp = '2026-01-01T00:00:00.000Z';
 const client = {
   id: pat(3), clinic_id: 'clinic', first_name: 'علیرضا', last_name: 'کاظمی', phone: '09121110003', national_id: null,
-  birth_date: null, gender: 'male', email: null, blood_type: null, address: null, allergies: null, medical_history: null,
-  emergency_contact: null, emergency_phone: null, insurance_company: null, insurance_number: null, notes: null,
+  birth_date: null, gender: 'male', email: null, blood_type: null, address: null,
   created_at: stamp, updated_at: stamp, appointment_count: 1, last_visit: null,
 };
 const service = {
@@ -46,6 +45,7 @@ const assistantWorkspace = {
 /** The user's workspaces, and the one the session works in (null: not chosen yet). */
 let workspaces: (typeof adminWorkspace | typeof assistantWorkspace)[];
 let activeWorkspace: string | null;
+let clientDeleted: boolean;
 const member = {
   membership_id: 'membership', user_id: 'user', full_name: 'سارا احمدی', mobile: '09120000000', is_active: true,
   joined_at: stamp, staff_types: ['doctor'], doctor_profile: null,
@@ -74,8 +74,16 @@ async function fakeApi(input: RequestInfo | URL): Promise<Response> {
   }
   if (pathname === '/api/v1/auth/me') return json(me());
   if (pathname === '/api/v1/doctors') return json([{ membership_id: 'membership', full_name: 'دکتر سارا احمدی', specialty: null }]);
-  if (pathname === '/api/v1/clients') return json({ items: [client], total: 1, page: 1, page_size: 100 });
-  if (pathname === `/api/v1/clients/${client.id}`) return json(client);
+  if (pathname === '/api/v1/clients') {
+    return json({ items: clientDeleted ? [] : [client], total: clientDeleted ? 0 : 1, page: 1, page_size: 100 });
+  }
+  if (pathname === `/api/v1/clients/${client.id}`) {
+    if (request.method === 'DELETE') {
+      clientDeleted = true;
+      return new Response(null, { status: 204 });
+    }
+    return clientDeleted ? new Response(null, { status: 404 }) : json(client);
+  }
   if (pathname === '/api/v1/services') return json([service]);
   if (pathname === '/api/v1/appointments') return json([appointment()]);
   if (pathname === '/api/v1/staff') return json([member]);
@@ -113,6 +121,7 @@ const openFromSidebar = (nav: string) => fireEvent.click(screen.getAllByRole('li
 const pageTitle = (name: string) => screen.findByRole('heading', { level: 1, name });
 
 beforeEach(() => {
+  clientDeleted = false;
   db.resetStore();
   granted = allCodes;
   workspaces = [adminWorkspace];
@@ -263,6 +272,29 @@ describe('App', () => {
 
     fireEvent.click(screen.getByRole('link', { name: 'بازگشت' }));
     expect(await pageTitle('بیماران')).toBeTruthy();
+  });
+
+  it('only deletes a patient after confirming in the app modal', async () => {
+    renderApp(`/patients/${client.id}`);
+    const remove = await screen.findByRole('button', { name: 'حذف بیمار' });
+    remove.focus();
+    fireEvent.click(remove);
+    const dialog = await screen.findByRole('alertdialog', { name: 'حذف بیمار' });
+    const cancel = within(dialog).getByRole('button', { name: 'انصراف' });
+    expect(document.activeElement).toBe(cancel);
+    expect(within(dialog).getByText(/نوبت‌های آینده این بیمار لغو می‌شوند/)).toBeTruthy();
+
+    fireEvent.keyDown(cancel, { key: 'Escape' });
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(document.activeElement).toBe(remove);
+    expect(clientDeleted).toBe(false);
+
+    fireEvent.click(remove);
+    const shown = screen.getByRole('alertdialog', { name: 'حذف بیمار' });
+    fireEvent.click(within(shown).getByRole('button', { name: 'حذف بیمار' }));
+    expect(await pageTitle('بیماران')).toBeTruthy();
+    expect(clientDeleted).toBe(true);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
   it('shows the staff list read-only with only staff.view', async () => {

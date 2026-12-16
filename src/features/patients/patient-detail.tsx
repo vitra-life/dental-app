@@ -92,7 +92,6 @@ export function PatientDetail({ patient, activeTab, onTabChange, onEdit, onDelet
             </div>
             <div className="flex flex-wrap items-center gap-2 mt-3">
               {patient.national_id && <span className="text-xs text-surface-500">کد ملی: {patient.national_id}</span>}
-              {patient.insurance_company && <span className="text-xs bg-secondary-50 text-secondary-600 px-2 py-0.5 rounded-lg">{patient.insurance_company}</span>}
               {balance > 0 && <span className="text-xs bg-error-50 text-error-500 px-2 py-0.5 rounded-lg">بدهی: {formatCurrency(balance)}</span>}
               {balance < 0 && <span className="text-xs bg-accent-50 text-accent-600 px-2 py-0.5 rounded-lg">اعتبار: {formatCurrency(-balance)}</span>}
             </div>

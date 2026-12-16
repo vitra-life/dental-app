@@ -77,6 +77,7 @@ components/
 ├── workspace-switcher.tsx  the top bar's «clinic · position» menu to switch workspace
 └── ui/
     ├── modal.tsx               dialog
+    ├── confirm-modal.tsx       confirmation for destructive actions
     ├── page-header.tsx         page title, subtitle and action buttons
     ├── tabs.tsx                segmented (pill) tab bar
     ├── section-header.tsx      title row of a card
@@ -118,7 +119,7 @@ features/
 │   ├── patients-page.tsx           patient cards with search and balance filters; shows the record when one is open
 │   ├── patient-form.tsx            add or edit a patient
 │   ├── patient-detail.tsx          patient record page: breadcrumb, summary card, tabs
-│   ├── patient-info-tab.tsx        base details, allergies, medical history, emergency contact
+│   ├── patient-info-tab.tsx        client profile details
 │   ├── patient-history-tab.tsx     treatments, appointments, invoices and lab orders in one tab
 │   ├── dental-chart.tsx            per-tooth chart and tooth history
 │   ├── rvg-manager.tsx             radiology images

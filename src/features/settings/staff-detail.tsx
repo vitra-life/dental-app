@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { KeyRound, ShieldCheck, Trash2 } from 'lucide-react';
 import { CheckboxList } from '@/components/ui/checkbox-list';
 import { Modal } from '@/components/ui/modal';
@@ -36,10 +37,10 @@ export function StaffDetail({ member, staff, onClose }: StaffDetailProps) {
   const canReset = useCan(CAN.resetStaffPassword);
   const [password, setPassword] = useState<string | null>(null);
   const [editing, setEditing] = useState<Workspace | null>(null);
+  const [confirmingReset, setConfirmingReset] = useState(false);
   const resetPassword = useResetStaffPassword();
 
   async function reset() {
-    if (!window.confirm(`رمز ${member.full_name} بازنشانی شود؟ از همه دستگاه‌ها خارج می‌شود.`)) return;
     try {
       setPassword(await resetPassword.mutateAsync(member.membership_id));
     } catch (error) {
@@ -59,7 +60,7 @@ export function StaffDetail({ member, staff, onClose }: StaffDetailProps) {
           <WorkspacesSection member={member} staff={staff} onEdit={setEditing} />
           {canReset && (
             <section className="pt-4 border-t border-surface-100">
-              <button type="button" onClick={reset} disabled={resetPassword.isPending} className="btn-secondary text-sm">
+              <button type="button" onClick={() => setConfirmingReset(true)} disabled={resetPassword.isPending} className="btn-secondary text-sm">
                 <KeyRound size={15} />
                 بازنشانی رمز عبور
               </button>
@@ -67,6 +68,15 @@ export function StaffDetail({ member, staff, onClose }: StaffDetailProps) {
           )}
         </div>
       </Modal>
+      {confirmingReset && (
+        <ConfirmModal
+          title="بازنشانی رمز عبور"
+          description={`رمز عبور «${member.full_name}» بازنشانی می‌شود و این کاربر از همه دستگاه‌ها خارج می‌شود.`}
+          confirmLabel="بازنشانی رمز عبور"
+          onClose={() => setConfirmingReset(false)}
+          onConfirm={reset}
+        />
+      )}
       {editing && <WorkspacePermissionsModal workspace={editing} onClose={() => setEditing(null)} />}
       <TemporaryPasswordModal
         name={member.full_name}
@@ -198,6 +208,7 @@ function WorkspacesSection({ member, staff, onEdit }: { member: StaffMember; sta
   const { canFor } = usePermissions();
   const update = useUpdateWorkspace();
   const remove = useDeleteWorkspace();
+  const [workspaceToDelete, setWorkspaceToDelete] = useState<Workspace | null>(null);
 
   async function setActive(workspace: Workspace, is_active: boolean) {
     try {
@@ -208,7 +219,6 @@ function WorkspacesSection({ member, staff, onEdit }: { member: StaffMember; sta
   }
 
   async function removeWorkspace(workspace: Workspace) {
-    if (!window.confirm(`جایگاه «${workspace.label}» حذف شود؟`)) return;
     try {
       await remove.mutateAsync(workspace.id);
       showToast('جایگاه حذف شد');
@@ -241,7 +251,7 @@ function WorkspacesSection({ member, staff, onEdit }: { member: StaffMember; sta
               </button>
             )}
             {canFor(CAN.deleteWorkspace,w.doctor_membership_id) && (
-              <button type="button" onClick={() => removeWorkspace(w)} title="حذف جایگاه" className="p-1 rounded-lg text-surface-300 hover:bg-error-50 hover:text-error-500">
+              <button type="button" onClick={() => setWorkspaceToDelete(w)} disabled={remove.isPending} title="حذف جایگاه" className="p-1 rounded-lg text-surface-300 hover:bg-error-50 hover:text-error-500">
                 <Trash2 size={14} />
               </button>
             )}
@@ -249,6 +259,15 @@ function WorkspacesSection({ member, staff, onEdit }: { member: StaffMember; sta
         ))}
       </ul>
       {canCreate && <AddPosition member={member} staff={staff} />}
+      {workspaceToDelete && (
+        <ConfirmModal
+          title="حذف جایگاه"
+          description={`جایگاه «${workspaceToDelete.label}» حذف شود؟`}
+          confirmLabel="حذف جایگاه"
+          onClose={() => setWorkspaceToDelete(null)}
+          onConfirm={() => removeWorkspace(workspaceToDelete)}
+        />
+      )}
     </section>
   );
 }

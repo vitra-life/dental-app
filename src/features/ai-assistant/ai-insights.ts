@@ -149,8 +149,6 @@ export function loadAssistantData({ patients, appointments, services, canValue =
     { label: 'غیرفعال (۶ ماه+)', count: inactive.length, color: '#f59e0b' },
     { label: 'غیبت بیش از ۱ سال', count: patients.filter(notSeenSince(monthsBeforeToday(12))).length, color: '#ef4444' },
     { label: 'بدهکار', count: debtors.length, color: '#dc2626' },
-    { label: 'دارای بیمه', count: patients.filter((p) => p.insurance_company).length, color: '#3b82f6' },
-    { label: 'دارای آلرژی', count: patients.filter((p) => p.allergies).length, color: '#8b5cf6' },
     { label: ACTIVE_SEGMENT, count: patients.length - inactive.length, color: '#22c55e' },
   ];
 

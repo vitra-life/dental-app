@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { CalendarDays, CheckCircle2, Clock, Hourglass, Plus } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatTile } from '@/components/ui/stat-tile';
@@ -62,6 +63,7 @@ export function Appointments({ onOpenPatient }: AppointmentsProps) {
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [calendarMonth, setCalendarMonth] = useState<JalaliMonth>(currentJalaliMonth);
   /** Date and start time of the booking form while it is open. */
+  const [appointmentToDelete, setAppointmentToDelete] = useState<string | null>(null);
   const [booking, setBooking] = useState<{ date: string; startTime: string } | null>(null);
 
   /** Working hours and plan links live in the browser store. */
@@ -84,7 +86,6 @@ export function Appointments({ onOpenPatient }: AppointmentsProps) {
   }
 
   async function removeAppointment(id: string) {
-    if (!window.confirm('این نوبت حذف شود؟')) return;
     try {
       await deleteAppointment.mutateAsync(id);
       showToast('نوبت حذف شد');
@@ -128,7 +129,7 @@ export function Appointments({ onOpenPatient }: AppointmentsProps) {
       <Tabs tabs={views} active={viewMode} onChange={setViewMode} fit />
 
       {viewMode === 'list' && (
-        <AppointmentListView appointments={appointments} planned={planned} loading={loading} onNew={() => openBooking()} onStatusChange={updateStatus} onDelete={removeAppointment} onOpenPatient={onOpenPatient} />
+        <AppointmentListView appointments={appointments} planned={planned} loading={loading} onNew={() => openBooking()} onStatusChange={updateStatus} onDelete={(id) => { if (!deleteAppointment.isPending) setAppointmentToDelete(id); }} onOpenPatient={onOpenPatient} />
       )}
       {viewMode === 'day' && (
         <AppointmentDayView
@@ -158,6 +159,15 @@ export function Appointments({ onOpenPatient }: AppointmentsProps) {
         />
       )}
 
+      {appointmentToDelete && (
+        <ConfirmModal
+          title="حذف نوبت"
+          description="این نوبت حذف شود؟"
+          confirmLabel="حذف نوبت"
+          onClose={() => setAppointmentToDelete(null)}
+          onConfirm={() => removeAppointment(appointmentToDelete)}
+        />
+      )}
       {booking && (
         <AppointmentForm
           date={booking.date}

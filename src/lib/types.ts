@@ -49,13 +49,6 @@ export interface Patient {
   gender: string;
   address: string | null;
   blood_type: string | null;
-  allergies: string | null;
-  medical_history: string | null;
-  emergency_contact: string | null;
-  emergency_phone: string | null;
-  insurance_company: string | null;
-  insurance_number: string | null;
-  notes: string | null;
   created_at: string;
   /** How many appointments the patient has, in any status. Computed by the API. */
   appointment_count: number;

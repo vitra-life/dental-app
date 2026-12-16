@@ -16,7 +16,6 @@ const fieldLabels: Record<string, string> = {
   birth_date: 'تاریخ تولد',
   email: 'ایمیل',
   blood_type: 'گروه خونی',
-  emergency_phone: 'تلفن اضطراری',
 };
 
 /** The toast for a failed save: the invalid fields of a 400, a duplicate phone for a 409. */
@@ -41,13 +40,6 @@ export function PatientForm({ patient, onClose, onSaved }: {
     email: patient?.email || '',
     address: patient?.address || '',
     blood_type: patient?.blood_type || '',
-    allergies: patient?.allergies || '',
-    medical_history: patient?.medical_history || '',
-    emergency_contact: patient?.emergency_contact || '',
-    emergency_phone: patient?.emergency_phone || '',
-    insurance_company: patient?.insurance_company || '',
-    insurance_number: patient?.insurance_number || '',
-    notes: patient?.notes || '',
   });
   const createPatient = useCreatePatient();
   const updatePatient = useUpdatePatient();
@@ -130,47 +122,6 @@ export function PatientForm({ patient, onClose, onSaved }: {
         <div>
           <label className="label-field">آدرس</label>
           <input className="input-field" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
-        </div>
-
-        <div className="border-t border-surface-100 pt-4">
-          <h4 className="font-semibold text-surface-700 text-sm mb-3">اطلاعات پزشکی</h4>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="label-field">آلرژی‌ها</label>
-              <input className="input-field" value={form.allergies} onChange={(e) => setForm({ ...form, allergies: e.target.value })} placeholder="مثلا: پنی‌سیلین" />
-            </div>
-            <div>
-              <label className="label-field">بیماری‌های زمینه‌ای</label>
-              <input className="input-field" value={form.medical_history} onChange={(e) => setForm({ ...form, medical_history: e.target.value })} placeholder="مثلا: دیابت" />
-            </div>
-            <div>
-              <label className="label-field">تماس اضطراری</label>
-              <input className="input-field" value={form.emergency_contact} onChange={(e) => setForm({ ...form, emergency_contact: e.target.value })} />
-            </div>
-            <div>
-              <label className="label-field">تلفن اضطراری</label>
-              <input type="tel" maxLength={11} className="input-field" value={form.emergency_phone} onChange={(e) => setForm({ ...form, emergency_phone: e.target.value })} />
-            </div>
-          </div>
-        </div>
-
-        <div className="border-t border-surface-100 pt-4">
-          <h4 className="font-semibold text-surface-700 text-sm mb-3">اطلاعات بیمه</h4>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="label-field">شرکت بیمه</label>
-              <input className="input-field" value={form.insurance_company} onChange={(e) => setForm({ ...form, insurance_company: e.target.value })} />
-            </div>
-            <div>
-              <label className="label-field">شماره بیمه</label>
-              <input className="input-field" value={form.insurance_number} onChange={(e) => setForm({ ...form, insurance_number: e.target.value })} />
-            </div>
-          </div>
-        </div>
-
-        <div>
-          <label className="label-field">یادداشت</label>
-          <textarea className="input-field min-h-[80px]" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
         </div>
 
         <div className="flex items-center justify-end gap-3 pt-2">

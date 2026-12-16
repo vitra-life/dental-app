@@ -917,13 +917,6 @@ export interface components {
             email: string | null;
             blood_type: string | null;
             address: string | null;
-            allergies: string | null;
-            medical_history: string | null;
-            emergency_contact: string | null;
-            emergency_phone: string | null;
-            insurance_company: string | null;
-            insurance_number: string | null;
-            notes: string | null;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -972,21 +965,11 @@ export interface components {
             birth_date?: string | null;
             /** @enum {string|null} */
             blood_type?: "A+" | "A-" | "B+" | "B-" | "AB+" | "AB-" | "O+" | "O-" | null;
-            /** @example 09121234567 */
-            emergency_phone?: string | null;
             first_name: string;
             last_name: string;
             /** Format: email */
             email?: string | null;
             address?: string | null;
-            /** @description Free text, entries separated by a comma or "،". */
-            allergies?: string | null;
-            /** @description Free text, entries separated by a comma or "،". */
-            medical_history?: string | null;
-            emergency_contact?: string | null;
-            insurance_company?: string | null;
-            insurance_number?: string | null;
-            notes?: string | null;
         };
         UpdateClientDto: {
             /**
@@ -1005,21 +988,11 @@ export interface components {
             birth_date?: string | null;
             /** @enum {string|null} */
             blood_type?: "A+" | "A-" | "B+" | "B-" | "AB+" | "AB-" | "O+" | "O-" | null;
-            /** @example 09121234567 */
-            emergency_phone?: string | null;
             first_name?: string;
             last_name?: string;
             /** Format: email */
             email?: string | null;
             address?: string | null;
-            /** @description Free text, entries separated by a comma or "،". */
-            allergies?: string | null;
-            /** @description Free text, entries separated by a comma or "،". */
-            medical_history?: string | null;
-            emergency_contact?: string | null;
-            insurance_company?: string | null;
-            insurance_number?: string | null;
-            notes?: string | null;
         };
         AppointmentClientDto: {
             id: string;

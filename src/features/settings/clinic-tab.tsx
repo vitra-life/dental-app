@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { NumberInput } from '@/components/ui/number-input';
 import { RotateCcw } from 'lucide-react';
 import * as db from '@/lib/store';
@@ -13,6 +14,7 @@ export function ClinicTab() {
   const { can } = usePermissions();
   const [clinic, setClinic] = useState<ClinicSettings | null>(null);
   /** Kept apart from `clinic` so the field can be emptied while typing; empty saves as 0. */
+  const [confirmingReset, setConfirmingReset] = useState(false);
   const [taxRate, setTaxRate] = useState<number | null>(null);
 
   useEffect(() => {
@@ -34,7 +36,6 @@ export function ClinicTab() {
   }
 
   function resetData() {
-    if (!window.confirm('همه تغییرات حذف شده و داده‌های نمونه بازگردانده می‌شوند. ادامه می‌دهید؟')) return;
     db.resetStore();
     window.location.reload();
   }
@@ -79,11 +80,20 @@ export function ClinicTab() {
           <h2 className="text-sm font-semibold text-surface-700">داده‌های نمونه</h2>
           <p className="text-xs text-surface-400 mt-1">اطلاعات در همین مرورگر ذخیره می‌شود. بازنشانی، همه تغییرات را حذف و داده‌های نمونه را بازمی‌گرداند.</p>
         </div>
-        {admin && (<button onClick={resetData} className="btn-danger shrink-0">
+        {admin && (<button onClick={() => setConfirmingReset(true)} className="btn-danger shrink-0">
           <RotateCcw size={16} />
           بازنشانی داده‌ها
         </button>)}
       </div>
+      {confirmingReset && (
+        <ConfirmModal
+          title="بازنشانی داده‌های نمونه"
+          description="تغییرات ذخیره‌شده در این مرورگر حذف می‌شوند و داده‌های نمونه بازمی‌گردند."
+          confirmLabel="بازنشانی داده‌ها"
+          onClose={() => setConfirmingReset(false)}
+          onConfirm={resetData}
+        />
+      )}
     </div>
   );
 }

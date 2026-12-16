@@ -3,9 +3,8 @@ import { toAppointment, toAppointmentBody, toPatient, toRial, toService, toServi
 
 const client = {
   id: 'c1', clinic_id: 'k', first_name: 'لیلا', last_name: 'بهرامی', phone: '09121110012', national_id: null,
-  birth_date: '2010-08-27', gender: 'female' as const, email: null, blood_type: null, address: null, allergies: null,
-  medical_history: null, emergency_contact: null, emergency_phone: null, insurance_company: null, insurance_number: null,
-  notes: null, created_at: '2026-10-01T08:00:00.000Z', updated_at: '2026-10-01T08:00:00.000Z',
+  birth_date: '2010-08-27', gender: 'female' as const, email: null, blood_type: null, address: null,
+  created_at: '2026-10-01T08:00:00.000Z', updated_at: '2026-10-01T08:00:00.000Z',
   doctor_membership_ids: [], appointment_count: 3, last_visit: '2026-10-12T20:45:00.000Z',
 };
 

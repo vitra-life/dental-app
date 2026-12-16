@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { LoadError } from '@/components/ui/load-error';
 import { Modal } from '@/components/ui/modal';
@@ -83,6 +84,7 @@ function TemplateEditor({ template, onClose }: { template: PermissionTemplate | 
   const remove = useDeleteTemplate();
   const [name, setName] = useState(template?.name ?? '');
   const [code, setCode] = useState(template?.code ?? '');
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [selection, setSelection] = useState<Selection>(() => new Set(template?.permissions));
 
   async function save() {
@@ -103,7 +105,7 @@ function TemplateEditor({ template, onClose }: { template: PermissionTemplate | 
   }
 
   async function deleteTemplate() {
-    if (!template || !window.confirm(`الگوی «${template.name}» حذف شود؟`)) return;
+    if (!template) return;
     try {
       await remove.mutateAsync(template.id);
       showToast('حذف شد');
@@ -138,7 +140,7 @@ function TemplateEditor({ template, onClose }: { template: PermissionTemplate | 
         <div className="flex flex-wrap gap-3 pt-2">
           {canSave && <button type="button" onClick={save} disabled={create.isPending || update.isPending} className="btn-primary flex-1">ذخیره</button>}
           {template && canDelete && (
-            <button type="button" onClick={deleteTemplate} disabled={remove.isPending} className="btn-secondary text-error-600">
+            <button type="button" onClick={() => setConfirmingDelete(true)} disabled={remove.isPending} className="btn-secondary text-error-600">
               <Trash2 size={15} />
               حذف الگو
             </button>
@@ -146,6 +148,15 @@ function TemplateEditor({ template, onClose }: { template: PermissionTemplate | 
           <button type="button" onClick={onClose} className="btn-secondary flex-1">{canSave ? 'انصراف' : 'بستن'}</button>
         </div>
       </div>
+      {template && confirmingDelete && (
+        <ConfirmModal
+          title="حذف الگوی دسترسی"
+          description={`الگوی «${template.name}» حذف شود؟ دسترسی‌های فعلی افراد تغییر نمی‌کند.`}
+          confirmLabel="حذف الگو"
+          onClose={() => setConfirmingDelete(false)}
+          onConfirm={deleteTemplate}
+        />
+      )}
     </Modal>
   );
 }
