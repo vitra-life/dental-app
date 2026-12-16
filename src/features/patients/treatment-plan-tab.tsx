@@ -223,7 +223,7 @@ export function TreatmentPlanTab({ patientId, doctorIds }: { patientId: string; 
                       <button onClick={() => updateItemStatus(item.id, 'completed')} className="btn-chip px-2 py-0.5 bg-accent-50 text-accent-700 border-accent-200 hover:bg-accent-100">تکمیل</button>
                     )}
                     {!item.appointment_id && mayEdit(item) && (
-                      <select aria-label="تغییر پزشک مرحله" value={item.doctor_membership_id ?? ''} onChange={e=>{
+                      <select className="input-field w-auto max-w-full" aria-label="تغییر پزشک مرحله" value={item.doctor_membership_id ?? ''} onChange={e=>{
                         const doctor = eligible.find(d=>d.membership_id===e.target.value);
                         if (doctor) { db.update('treatment_plan_items',item.id,{doctor_membership_id:doctor.membership_id,doctor_name:doctor.full_name}); load(); }
                       }}><option value="">تعیین نشده</option>{eligible.map(d=><option key={d.membership_id} value={d.membership_id}>{d.full_name}</option>)}</select>
@@ -267,7 +267,7 @@ export function TreatmentPlanTab({ patientId, doctorIds }: { patientId: string; 
                     <input className="input-field" value={itemForm.description} onChange={(e) => setItemForm({ ...itemForm, description: e.target.value })} />
                   </div>
                   <div className="flex items-center gap-2">
-                    {can(CAN.updateTreatmentPlan) && (<><select aria-label="پزشک مرحله" value={itemForm.doctor} onChange={e => setItemForm({...itemForm, doctor:e.target.value})}><option value="">تعیین نشده</option>{eligible.map(d => <option key={d.membership_id} value={d.membership_id}>{d.full_name}</option>)}</select><button disabled={!itemForm.doctor && !canFor(CAN.updateTreatmentPlan, null)} onClick={() => addItem(plan.id)} className="btn-primary">افزودن خدمت</button></>)}
+                    {can(CAN.updateTreatmentPlan) && (<><select className="input-field w-auto min-w-0" aria-label="پزشک مرحله" value={itemForm.doctor} onChange={e => setItemForm({...itemForm, doctor:e.target.value})}><option value="">تعیین نشده</option>{eligible.map(d => <option key={d.membership_id} value={d.membership_id}>{d.full_name}</option>)}</select><button disabled={!itemForm.doctor && !canFor(CAN.updateTreatmentPlan, null)} onClick={() => addItem(plan.id)} className="btn-primary">افزودن خدمت</button></>)}
                     <button onClick={() => setShowItemForm(null)} className="btn-secondary">انصراف</button>
                   </div>
                 </div>

@@ -87,7 +87,8 @@ export function StaffForm({ onClose, onCreated }: StaffFormProps) {
             <input
               id="staff-mobile"
               dir="ltr"
-              inputMode="tel"
+              type="tel"
+              maxLength={11}
               className="input-field text-left"
               placeholder="۰۹۱۲۱۲۳۴۵۶۷"
               value={form.mobile}

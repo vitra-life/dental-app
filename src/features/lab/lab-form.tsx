@@ -36,7 +36,7 @@ export function LabForm({ onClose, onSaved }: { onClose: () => void; onSaved: ()
           </div>
           <div>
             <label className="label-field">تلفن</label>
-            <input className="input-field" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+            <input type="tel" maxLength={11} className="input-field" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
           </div>
         </div>
         <div>

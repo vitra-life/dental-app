@@ -181,6 +181,8 @@ export function parseJalaliDate(text: string): string | null {
   const match = /^(\d{4})[/\-.](\d{1,2})[/\-.](\d{1,2})$/.exec(latin);
   if (!match) return null;
   const [jy, month, jd] = match.slice(1).map(Number);
+  // moment-jalaali cannot validate leap days beyond its last supported year.
+  if (jy > 3177) return null;
   if (month < 1 || month > 12 || jd < 1 || jd > moment.jDaysInMonth(jy, month - 1)) return null;
   return toISODate(jalaliToDate(jy, month - 1, jd));
 }

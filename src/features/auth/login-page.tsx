@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 import { useLogin } from '@/data/session';
 import { ApiError, errorMessage, errorReason } from '@/lib/api/errors';
 import { AuthCard } from './auth-card';
@@ -14,6 +15,7 @@ export function LoginPage() {
   const login = useLogin();
   const [mobile, setMobile] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
 
   return (
     <AuthCard title="ورود" subtitle="با شماره موبایل و رمز عبور وارد شوید">
@@ -29,7 +31,8 @@ export function LoginPage() {
           <input
             id="login-mobile"
             className="input-field"
-            inputMode="numeric"
+            type="tel"
+            maxLength={11}
             autoComplete="username"
             placeholder="۰۹۱۲۱۲۳۴۵۶۷"
             value={mobile}
@@ -38,14 +41,25 @@ export function LoginPage() {
         </div>
         <div>
           <label className="label-field" htmlFor="login-password">رمز عبور</label>
-          <input
-            id="login-password"
-            type="password"
-            className="input-field"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
+          <div className="relative">
+            <input
+              id="login-password"
+              type={showPassword ? 'text' : 'password'}
+              className="input-field pe-12"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            <button
+              type="button"
+              aria-controls="login-password"
+              aria-label={showPassword ? 'پنهان کردن رمز عبور' : 'نمایش رمز عبور'}
+              className="absolute inset-y-0 end-1 my-1 grid w-9 place-items-center rounded-lg text-surface-500 hover:bg-surface-100 focus-visible:outline-2 focus-visible:outline-primary-500"
+              onClick={() => setShowPassword(visible => !visible)}
+            >
+              {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+            </button>
+          </div>
         </div>
         {login.error && <p role="alert" className="text-sm text-error-600">{loginErrorMessage(login.error)}</p>}
         <button type="submit" disabled={login.isPending || !mobile || !password} className="btn-primary w-full py-2.5">

@@ -125,6 +125,7 @@ describe('parseJalaliDate', () => {
     expect(parseJalaliDate('')).toBeNull();
     expect(parseJalaliDate('1405/13/1')).toBeNull();
     expect(parseJalaliDate('1405/7/31')).toBeNull();
+    expect(parseJalaliDate('9999/12/1')).toBeNull();
     expect(parseJalaliDate('hello')).toBeNull();
   });
 });

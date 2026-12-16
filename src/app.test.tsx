@@ -148,6 +148,25 @@ describe('App', () => {
     expect(window.location.pathname).toBe(record);
   });
 
+  it('limits the login phone field and reveals or hides the password without submitting', async () => {
+    clearSession();
+    renderApp('/login');
+    const mobile = await screen.findByLabelText('شماره موبایل') as HTMLInputElement;
+    const password = screen.getByLabelText('رمز عبور') as HTMLInputElement;
+    expect(mobile.maxLength).toBe(11);
+    fireEvent.change(mobile, { target: { value: '09120000000' } });
+    fireEvent.change(password, { target: { value: 'test-password' } });
+    expect(password.type).toBe('password');
+
+    fireEvent.click(screen.getByRole('button', { name: 'نمایش رمز عبور' }));
+    expect(password.type).toBe('text');
+    expect(password.value).toBe('test-password');
+    fireEvent.click(screen.getByRole('button', { name: 'پنهان کردن رمز عبور' }));
+    expect(password.type).toBe('password');
+    expect(window.location.pathname).toBe('/login');
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('shows only the pages and actions the workspace grants', async () => {
     granted = ['dashboard.view', 'client.view'];
     renderApp('/settings');
